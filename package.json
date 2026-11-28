@@ -7,6 +7,9 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
+    "start:recomendacao": "node src/distributed/recomendacao-service/server.js",
+    "dev:recomendacao": "node --watch src/distributed/recomendacao-service/server.js",
+    "benchmark:paralelismo": "node scripts/benchmark-paralelismo.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

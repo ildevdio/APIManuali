@@ -3,6 +3,12 @@ import recomendacaoService from '../services/RecomendacaoService.js';
 import iaRecomendacaoService from '../services/IARecomendacaoService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
+import {
+  recomendacaoServiceHealth,
+  gerarRelatorioSequencialDistribuido,
+  gerarRelatorioParaleloDistribuido,
+  getRecomendacaoServiceBaseUrl,
+} from '../distributed/recomendacao-client.js';
 
 const router = express.Router();
 
@@ -53,6 +59,38 @@ router.post('/ia/busca', validate({
     'rota:POST /api/recomendacoes/ia/busca'
   );
   res.json(resultado);
+}));
+
+// ---- Arquitetura distribuída (Parte 2) ----
+// A API principal delega ao serviço de recomendações via HTTP REST.
+router.get('/distribuido/health', asyncHandler(async (_req, res) => {
+  const health = await recomendacaoServiceHealth();
+  res.json({
+    origem: 'api-principal',
+    destino: getRecomendacaoServiceBaseUrl(),
+    comunicacao: 'HTTP/REST',
+    servico: health,
+  });
+}));
+
+router.post('/distribuido/relatorio/sequencial', asyncHandler(async (req, res) => {
+  const resultado = await gerarRelatorioSequencialDistribuido(req.body || {});
+  res.json({
+    origem: 'api-principal',
+    destino: getRecomendacaoServiceBaseUrl(),
+    comunicacao: 'HTTP/REST',
+    ...resultado,
+  });
+}));
+
+router.post('/distribuido/relatorio/paralelo', asyncHandler(async (req, res) => {
+  const resultado = await gerarRelatorioParaleloDistribuido(req.body || {});
+  res.json({
+    origem: 'api-principal',
+    destino: getRecomendacaoServiceBaseUrl(),
+    comunicacao: 'HTTP/REST',
+    ...resultado,
+  });
 }));
 
 export default router;
