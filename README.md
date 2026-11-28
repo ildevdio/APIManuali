@@ -142,9 +142,9 @@ Exemplo:
 PORT=4000 npm start
 ```
 
-## Módulo de IA — Entrega AV2
+## Módulo de IA - Entrega AV2
 
-Módulo de recomendação/busca inteligente de produtos artesanais do Manuali. O módulo recebe uma entrada (ID de produto ou consulta textual), consulta os dados do catálogo **apenas por funções de acesso** e devolve recomendações. Quando um provedor LLM OpenAI-compatible está configurado, a IA gera a justificativa; sem LLM, o módulo usa fallback local por regra simples (similaridade de categoria/busca textual), garantindo repetibilidade.
+Módulo de recomendação/busca inteligente baseado no dataset versionado `marketplace_weekly_52w.xlsx` (convertido para JSON no repositório). O módulo recebe uma entrada (ID de produto ou consulta textual), consulta os dados **apenas por funções de acesso** e devolve recomendações. Quando um provedor LLM OpenAI-compatible está configurado, a IA gera a justificativa; sem LLM, o módulo usa fallback local determinístico (categoria + similaridade de vendas semanais), garantindo repetibilidade.
 
 ### 1) Como instalar e rodar
 
@@ -159,47 +159,63 @@ Servidor padrão: `http://localhost:3001` (ou `PORT` definido no `.env`).
 Swagger: `http://localhost:3001/api-docs`.  
 Health: `http://localhost:3001/health`.
 
-> O módulo de IA funciona sem banco externo e sem chave de LLM: os dados estão mockados em `src/data/produtos-ia.json` e o serviço usa fallback local quando a IA externa não está disponível.
+> O módulo de IA funciona sem banco externo e sem chave de LLM: os dados estão mockados em `src/data/produtos-ia.json`, `src/data/semanas-ia.json` e `src/data/vendas-semanais-ia.json`, e o serviço usa fallback local quando a IA externa não está disponível.
 
 ### 2) Mini dicionário de dados
 
-Arquivo: `src/data/produtos-ia.json` (12 registros, sem dados pessoais reais).
+Arquivos: `src/data/produtos-ia.json` (12 registros), `src/data/semanas-ia.json` (52 semanas), `src/data/vendas-semanais-ia.json` (624 registros). Origem: planilha `marketplace_weekly_52w.xlsx` (ADS032, seed=20261030), versionada no repositório. Sem dados pessoais reais.
+
+**Produtos (`produtos-ia.json`)**
 
 | Campo | Tipo | Significado no negócio |
 |---|---|---|
-| `id` | string | Identificador único do produto no catálogo. Usado para buscar/recomendar um item específico. |
-| `nome` | string | Nome comercial do produto exibido ao cliente. |
-| `descricao` | string | Descrição curta do produto; ajuda a identificar material, uso e apelo comercial. |
-| `preco` | number | Preço unitário do produto em reais (R$). |
-| `categoria` | string | Categoria artesanal do produto (ex.: Cerâmica, Biojoias). Usada para similaridade/recomendação. |
-| `estoque` | number | Quantidade disponível para venda; indica disponibilidade do item. |
+| `product_id` | string | Identificador único do produto no catálogo. Usado para buscar/recomendar item específico. |
+| `name` | string | Nome comercial do produto exibido ao cliente. |
+| `category` | string | Categoria do produto (mercearia, bebidas, limpeza). Usada para similaridade/recomendação. |
+| `unit` | string | Unidade de venda/medida (ex.: un). |
 | `ativo` | boolean | Indica se o produto está ativo no catálogo e pode ser recomendado. |
-| `artesaoId` | string | Identificador interno do artesão responsável pela peça (sem dado pessoal). |
-| `historia` | string | Contexto/história da peça; agrega valor e pode ser usado na justificativa da recomendação. |
 
-**Caso difícil incluído:** `prod-012` ("Miniatura de Barco em Escama de Peixe") está na categoria `Arte Pesqueira`, única no catálogo, sem itens semelhantes da mesma categoria. Também há o caso de identificador inexistente (`prod-999`) tratado pelas funções/serviço.
+**Semanas (`semanas-ia.json`)**
+
+| Campo | Tipo | Significado no negócio |
+|---|---|---|
+| `week_id` | number | Identificador da semana no histórico (1..52). |
+| `week_start` | string | Data de início da semana (YYYY-MM-DD). |
+
+**Vendas semanais (`vendas-semanais-ia.json`)**
+
+| Campo | Tipo | Significado no negócio |
+|---|---|---|
+| `week_id` | number | Semana da observação de venda. |
+| `product_id` | string | Produto vendido na semana. |
+| `units_sold` | number | Unidades vendidas na semana. |
+| `units_returned` | number | Unidades devolvidas na semana. |
+| `stock_end` | number | Estoque final ao término da semana. |
+
+**Caso difícil incluído:** `P99` (identificador inexistente) — o módulo deve tratar como "não encontrado" de forma controlada, com log e erro claro. Além disso, o dataset tem categorias com comportamentos de venda distintos, exigindo que a recomendação considere não só categoria, mas também métricas agregadas de vendas.
 
 ### 3) Funções de acesso
 
-Arquivo: `src/services/IADataAccess.js`. O módulo de IA (`IARecomendacaoService`) chega aos dados **somente** por essas funções; rotas/ferramentas não abrem o JSON diretamente.
+Arquivo: `src/services/IADataAccess.js`. O módulo de IA (`IARecomendacaoService`) chega aos dados **somente** por essas funções; rotas/ferramentas não abrem JSON diretamente.
 
 | Função | Parâmetros | Retorno | Tratamento de não encontrado/erro | Valor ao cliente |
 |---|---|---|---|---|
-| `buscarProdutoPorIdIA(id, origem)` | `id`, `origem` | Objeto do produto ou `null` | Se ID não existe, retorna `null` e registra log com `quantidadeRetornada: 0`. Erros de leitura/parse geram log com `sucesso:false` e exceção clara. | Permite localizar o produto base para recomendação por item. |
+| `buscarProdutoPorIdIA(id, origem)` | `id`, `origem` | Produto normalizado ou `null` | Se ID não existe, retorna `null` e registra log com `quantidadeRetornada: 0`. Erros de leitura/parse geram log com `sucesso:false` e exceção clara. | Localiza o produto base para recomendação por item. |
 | `listarProdutosAtivosIA(origem)` | `origem` | Array de produtos ativos (pode ser vazio) | Retorna `[]` quando não há ativos; erros são logados com `sucesso:false`. | Fornece candidatos do catálogo para recomendação/busca. |
-| `buscarProdutosPorCategoriaIA(categoria, origem)` | `categoria`, `origem` | Array de produtos ativos da categoria (pode ser vazio) | Categoria vazia/sem match retorna `[]`; erros são logados com `sucesso:false`. | Permite filtrar candidatos por categoria artesanal. |
+| `buscarProdutosPorCategoriaIA(categoria, origem)` | `categoria`, `origem` | Array de produtos ativos da categoria (pode ser vazio) | Categoria vazia/sem match retorna `[]`; erros são logados com `sucesso:false`. | Permite filtrar candidatos por categoria. |
+| `buscarVendasSemanaisPorProdutoIA(productId, origem)` | `productId`, `origem` | Array de vendas semanais do produto (pode ser vazio) | ID sem vendas retorna `[]`; erros são logados com `sucesso:false`. | Permite calcular média vendida, total, devoluções e estoque final para recomendação. |
 
 **Experiência simples (dado alterado muda resposta):**
-1. Chame `GET /api/recomendacoes/ia/produto/prod-001?limite=2` e observe as recomendações.
-2. Edite `src/data/produtos-ia.json`, alterando a `categoria` de `prod-002` de `"Cerâmica"` para `"Decoração"`.
-3. Chame o mesmo endpoint novamente: `prod-002` deixa de ser priorizado como "mesma categoria" no fallback local (ou muda o contexto enviado à IA).
+1. Chame `GET /api/recomendacoes/ia/produto/P01?limite=3` e observe as recomendações.
+2. Edite `src/data/produtos-ia.json`, alterando a `category` de `P02` de `"mercearia"` para `"bebidas"`.
+3. Chame o mesmo endpoint novamente: `P02` deixa de ser priorizado como "mesma categoria" no fallback local.
 4. Revertar a alteração após o teste.
 
 ### 4) Como gerar o log com três chamadas repetíveis
 
 O log é gravado em `logs/ia-uso-dados.jsonl` (uma linha JSON por chamada de função de acesso, sem apagar anteriores). Para começar limpo, apague o arquivo antes do teste.
 
-#### Opção A — via API (professor pode repetir)
+#### Opção A - via API (professor pode repetir)
 
 Com o servidor rodando (`npm run dev`):
 
@@ -207,29 +223,29 @@ Com o servidor rodando (`npm run dev`):
 # Limpar log (Linux/macOS/Git Bash)
 rm -f logs/ia-uso-dados.jsonl
 
-# 1) Produto existente (gera buscarProdutoPorIdIA + listarProdutosAtivosIA)
-curl "http://localhost:3001/api/recomendacoes/ia/produto/prod-001?limite=2"
+# 1) Produto existente (gera buscarProdutoPorIdIA + listarProdutosAtivosIA + buscarVendasSemanaisPorProdutoIA)
+curl "http://localhost:3001/api/recomendacoes/ia/produto/P01?limite=3"
 
-# 2) Caso difícil: produto sem similares da mesma categoria (Arte Pesqueira)
-curl "http://localhost:3001/api/recomendacoes/ia/produto/prod-012?limite=2"
+# 2) Outro produto existente (cenário diferente)
+curl "http://localhost:3001/api/recomendacoes/ia/produto/P12?limite=3"
 
 # 3) Caso difícil: identificador inexistente (tratamento claro de não encontrado)
-curl "http://localhost:3001/api/recomendacoes/ia/produto/prod-999?limite=2"
+curl "http://localhost:3001/api/recomendacoes/ia/produto/P99?limite=3"
 ```
 
 PowerShell (alternativa):
 
 ```powershell
 Remove-Item logs\ia-uso-dados.jsonl -ErrorAction SilentlyContinue
-Invoke-RestMethod "http://localhost:3001/api/recomendacoes/ia/produto/prod-001?limite=2"
-Invoke-RestMethod "http://localhost:3001/api/recomendacoes/ia/produto/prod-012?limite=2"
-try { Invoke-RestMethod "http://localhost:3001/api/recomendacoes/ia/produto/prod-999?limite=2" } catch { $_.Exception.Message }
+Invoke-RestMethod "http://localhost:3001/api/recomendacoes/ia/produto/P01?limite=3"
+Invoke-RestMethod "http://localhost:3001/api/recomendacoes/ia/produto/P12?limite=3"
+try { Invoke-RestMethod "http://localhost:3001/api/recomendacoes/ia/produto/P99?limite=3" } catch { $_.Exception.Message }
 ```
 
-#### Opção B — sem subir servidor (repete o mesmo módulo/funções)
+#### Opção B - sem subir servidor (repete o mesmo módulo/funções)
 
 ```bash
-node --input-type=module -e "import fs from 'fs'; fs.rmSync('logs/ia-uso-dados.jsonl',{force:true}); import svc from './src/services/IARecomendacaoService.js'; const o='rota:GET /api/recomendacoes/ia/produto/:id'; console.log(await svc.recomendarPorProduto('prod-001',2,o)); console.log(await svc.recomendarPorProduto('prod-012',2,o)); try{await svc.recomendarPorProduto('prod-999',2,o)}catch(e){console.log(e.message)}"
+node --input-type=module -e "import fs from 'fs'; fs.rmSync('logs/ia-uso-dados.jsonl',{force:true}); import svc from './src/services/IARecomendacaoService.js'; const o='rota:GET /api/recomendacoes/ia/produto/:id'; console.log(await svc.recomendarPorProduto('P01',3,o)); console.log(await svc.recomendarPorProduto('P12',3,o)); try{await svc.recomendarPorProduto('P99',3,o)}catch(e){console.log(e.message)}"
 ```
 
 ### 5) Como ver o resumo
@@ -242,15 +258,15 @@ O script lê `logs/ia-uso-dados.jsonl` e mostra: total de chamadas, erros, chama
 
 ### 6) Respostas (a), (b), (c)
 
-Com base no log gerado pelas 3 chamadas acima (5 linhas de acesso a dados):
+Gerar após executar as 3 chamadas acima (o resumo do script traz os valores reais do seu log). Exemplo esperado:
 
-- **(a) Qual dado o módulo mais usa?** A função mais usada foi `buscarProdutoPorIdIA` (3 chamadas), seguida de `listarProdutosAtivosIA` (2 chamadas). Isso mostra que o módulo consulta primeiro o produto base por ID e depois carrega o catálogo ativo para montar os candidatos de recomendação.
-- **(b) Algum dado nunca foi usado — o que isso sugere?** Os registros `prod-002` a `prod-011` não foram consultados diretamente por ID (apenas `prod-001`, `prod-012` e `prod-999` foram passados como ID). Isso sugere que os cenários de teste focaram em casos específicos; os demais itens só entraram indiretamente como candidatos no `listarProdutosAtivosIA`, não como alvo direto da busca por ID.
-- **(c) Houve erro — por quê?** Não houve erro nas funções de acesso (`sucesso:true` em todas as 5 linhas). O caso `prod-999` (ID inexistente) foi tratado de forma controlada: `buscarProdutoPorIdIA` retornou `quantidadeRetornada: 0` e o serviço respondeu com erro claro `Produto com Id prod-999 não foi encontrado.`.
+- **(a) Qual dado/função o módulo mais usa?** `buscarVendasSemanaisPorProdutoIA`/`buscarProdutoPorIdIA`/`listarProdutosAtivosIA` aparecem com maior frequência, pois a recomendação consulta o produto base, carrega candidatos ativos e agrega vendas semanais para calcular similaridade.
+- **(b) Algum dado nunca foi usado - o que isso sugere?** IDs não consultados diretamente (ex.: P02-P11, dependendo do teste) indicam que os cenários focaram em P01, P12 e P99; os demais entraram como candidatos agregados, não como alvo direto por ID.
+- **(c) Houve erro - por quê?** Não deve haver erro nas funções de acesso (`sucesso:true`). O caso `P99` é tratado de forma controlada: `buscarProdutoPorIdIA` retorna `quantidadeRetornada: 0` e o serviço responde com erro claro `Produto com Id P99 não foi encontrado.`
 
 ### 7) Declaração de uso de IA generativa
 
-Foi utilizada IA generativa (assistente de codificação/modelo de linguagem) para apoiar a implementação do módulo, estruturação do logger/resumo e redação desta documentação. O código, os dados mockados, os testes manuais e a validação do comportamento foram revisados pela equipe.
+Foi utilizada IA generativa (assistente de codificação/modelo de linguagem) para apoiar a adaptação do módulo, conversão do dataset, estruturação do logger/resumo e redação desta documentação. O código, os dados mockados, os testes manuais e a validação do comportamento foram revisados pela equipe.
 
 ## Licença
 
