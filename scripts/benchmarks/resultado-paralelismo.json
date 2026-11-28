@@ -1,0 +1,44 @@
+{
+  "ambiente": {
+    "data": "2026-11-28T22:23:01.616Z",
+    "node": "v25.8.1",
+    "plataforma": "win32 10.0.26200",
+    "arquitetura": "x64",
+    "cpus": 8,
+    "ramTotalGb": 15.79
+  },
+  "configuracao": {
+    "produtosBase": 12,
+    "fatorExpansao": 40,
+    "produtosTotal": 480,
+    "limitePorProduto": 4,
+    "repeticoes": 7,
+    "warmup": 2,
+    "workers": 4
+  },
+  "sequencial": {
+    "runs": 7,
+    "meanMs": 13615.62,
+    "medianMs": 13560.58,
+    "minMs": 13110.58,
+    "maxMs": 14075.82,
+    "stdDevMs": 342.1,
+    "throughputProdutosPorSegundo": 35.25,
+    "totalItens": 480
+  },
+  "paralelo": {
+    "runs": 7,
+    "meanMs": 4733.37,
+    "medianMs": 4260.73,
+    "minMs": 4027.6,
+    "maxMs": 5852.03,
+    "stdDevMs": 744.59,
+    "throughputProdutosPorSegundo": 101.41,
+    "totalItens": 480
+  },
+  "comparacao": {
+    "speedup": 2.88,
+    "reducaoLatenciaPercentual": 65.24,
+    "ganhoThroughputPercentual": 187.69
+  }
+}

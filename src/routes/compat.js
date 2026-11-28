@@ -244,6 +244,58 @@ router.get('/produtos', asyncHandler(async (req, res) => {
   res.json(enriched);
 }));
 
+// ---- Products (EN aliases para ManualiFront) ----
+router.get('/products', asyncHandler(async (req, res) => {
+  const { categoria, busca, nome, artesaoId, incluirInativos, ativo } = req.query;
+  let produtos = await productService.listar();
+  if (incluirInativos === 'true' || ativo === 'false') {
+    // inclui inativos quando explicitamente pedido
+  } else {
+    produtos = produtos.filter(p => p.ativo !== false);
+  }
+  if (typeof ativo !== 'undefined') {
+    if (ativo === 'true') produtos = produtos.filter(p => p.ativo !== false);
+    if (ativo === 'false') produtos = produtos.filter(p => p.ativo === false);
+  }
+  if (categoria && categoria !== 'todos') {
+    const cat = CATEGORIAS.find(c => c.identificadorCategoria === categoria);
+    const catNome = cat ? cat.nomeCategoria.toLowerCase() : String(categoria).toLowerCase();
+    produtos = produtos.filter(p => (p.categoria || '').toLowerCase().includes(catNome));
+  }
+  const termo = busca || nome;
+  if (termo) {
+    const b = String(termo).toLowerCase();
+    produtos = produtos.filter(p => [p.nome, p.descricao, p.categoria].filter(Boolean).some(v => String(v).toLowerCase().includes(b)));
+  }
+  if (artesaoId) produtos = produtos.filter(p => p.artesaoId === artesaoId);
+  res.json(produtos.map(p => produtoToManualiFront(p)));
+}));
+
+router.get('/products/search', asyncHandler(async (req, res) => {
+  const { nome, categoria, ativo } = req.query;
+  let produtos = await productService.listar();
+  if (typeof ativo !== 'undefined') {
+    if (String(ativo) === 'true') produtos = produtos.filter(p => p.ativo !== false);
+    if (String(ativo) === 'false') produtos = produtos.filter(p => p.ativo === false);
+  } else {
+    produtos = produtos.filter(p => p.ativo !== false);
+  }
+  if (nome) {
+    const n = String(nome).toLowerCase();
+    produtos = produtos.filter(p => String(p.nome || '').toLowerCase().includes(n));
+  }
+  if (categoria) {
+    const c = String(categoria).toLowerCase();
+    produtos = produtos.filter(p => String(p.categoria || '').toLowerCase().includes(c));
+  }
+  res.json(produtos.map(p => produtoToManualiFront(p)));
+}));
+
+router.get('/products/:id', asyncHandler(async (req, res) => {
+  const p = await productService.buscarPorId(req.params.id);
+  res.json(produtoToManualiFront(p));
+}));
+
 router.get('/produtos/:id/recomendacoes', asyncHandler(async (req, res) => {
   const limite = Math.max(1, Math.min(50, Number(req.query.limite) || 4));
   const atual = await productService.buscarPorId(req.params.id).catch(() => null);

@@ -1,0 +1,144 @@
+# Projeto Integrador — Parte 2 (Unidade 2)
+## Arquitetura distribuída e desempenho do marketplace da economia criativa e do artesanato de Pernambuco
+
+## 1) Arquitetura distribuída
+
+### Diagrama
+
+```mermaid
+flowchart LR
+    U[Cliente / Front / Swagger] -->|HTTP REST| API[API Principal\nExpress :3001]
+    API -->|HTTP REST /health\nPOST /relatorio/sequencial\nPOST /relatorio/paralelo| REC[Serviço de Recomendações\nExpress :3002]
+    REC --> CAT[(Catálogo mockado\nprodutos-ia.json)]
+    REC --> W1[worker_threads\nWorker 1]
+    REC --> W2[Worker 2]
+    REC --> WN[Worker N]
+    API --> AUTH[Auth / Usuários]
+    API --> PED[Pedidos / Checkout]
+    API --> PROD[Produtos / Catálogo]
+    PED --> Q[serialQueue\nParte 1 - consistência]
+    PROD --> DB[(Prisma / Banco)]
+```
+
+### Módulos/serviços e responsabilidades
+
+| Módulo/Serviço | Responsabilidade | Local no código |
+|---|---|---|
+| **API Principal** | Porta de entrada HTTP, autenticação, usuários, produtos, carrinho, pedidos, avaliações e compatibilidade de fronts. Orquestra chamadas ao serviço de recomendações. | `src/app.js`, `src/index.js`, `src/routes/*`, `src/services/*` |
+| **Serviço de Recomendações** | Processamento de recomendações em lote e geração de relatório sequencial/paralelo. Expõe API HTTP própria. | `src/distributed/recomendacao-service/server.js` |
+| **Cliente HTTP de Recomendações** | Encapsula comunicação HTTP/REST da API principal com o serviço de recomendações, timeout e tratamento de erro. | `src/distributed/recomendacao-client.js` |
+| **Motor de Scoring/Relatório** | Lógica pura de similaridade (categoria, tokens, preço, estoque) e geração de relatório. | `src/distributed/shared/scoring.js` |
+| **Runner Paralelo** | Executa relatório sequencial ou distribui chunks em `worker_threads`. | `src/distributed/shared/report-runner.js`, `src/distributed/shared/scoring-worker.js` |
+| **Fila serial (Parte 1)** | Garante consistência em operações sensíveis de checkout/estoque/atualizações críticas no domínio transacional. | `src/utils/serialQueue.js`, usada em `PedidoService`, `AdmService`, `ArtesaoService`, `UsuarioService` |
+
+### Comunicação entre módulos
+
+- **Protocolo:** HTTP/REST.
+- **Fluxo:** o cliente chama a API Principal (`:3001`); para relatório distribuído, a API Principal chama o Serviço de Recomendações (`:3002`) pelos endpoints `/health`, `/relatorio/sequencial` e `/relatorio/paralelo`.
+- **Contrato:** JSON. A API principal envia `limitePorProduto` e opcionalmente `produtos`; o serviço responde com modo, duração, total, workers e resumo/relatório.
+- **Evidência no código:** `src/routes/recomendacoes.js` usa `recomendacao-client.js`; `recomendacao-client.js` faz `fetch` HTTP para o serviço.
+
+### Justificativa da separação
+
+- **API Principal:** concentra regras de negócio transacionais e contratos já consumidos pelos fronts. Mudanças em recomendação não devem aumentar risco no checkout/autenticação.
+- **Serviço de Recomendações:** tarefa read-heavy e compute-intensive (scoring de similaridade em lote). Pode escalar horizontalmente ou receber mais CPU sem impactar o fluxo de pedidos.
+- **Fila serial (Parte 1):** checkout/estoque exige consistência sob concorrência; mantém-se no domínio transacional. Não foi movida para microsserviço para evitar complexidade desnecessária no período, conforme orientação do PI.
+- **Escopo controlado:** a separação foi limitada ao que faz sentido (recomendações/relatórios), evitando distribuir todo o monólito.
+
+## 2) Paralelismo com ganho
+
+### Tarefa real paralelizada
+
+Geração de **relatório de recomendações em lote**: para cada produto ativo, o sistema calcula os produtos mais similares no catálogo usando score por categoria, sobreposição de tokens (nome/descrição/categoria), proximidade de preço e disponibilidade de estoque.
+
+### Onde está no código
+
+- Lógica de scoring: `src/distributed/shared/scoring.js` (`scoreSimilaridade`, `recomendarParaProduto`, `gerarRelatorioRecomendacoes`)
+- Execução sequencial: `src/distributed/shared/report-runner.js` (`gerarRelatorioSequencial`)
+- Execução paralela com `worker_threads`: `src/distributed/shared/report-runner.js` (`gerarRelatorioParalelo`)
+- Worker: `src/distributed/shared/scoring-worker.js`
+- Serviço HTTP: `src/distributed/recomendacao-service/server.js`
+- Benchmark: `scripts/benchmark-paralelismo.js`
+
+### Comprovação antes x depois
+
+Os números abaixo foram obtidos pelo script `npm run benchmark:paralelismo` (resultado salvo em `scripts/benchmarks/resultado-paralelismo.json` e `.md`).
+
+| Modo | Média (ms) | Mediana (ms) | Mín (ms) | Máx (ms) | Desvio padrão (ms) | Throughput (prod/s) |
+|---|---:|---:|---:|---:|---:|---:|
+| Sequencial | 13615.62 | 13560.58 | 13110.58 | 14075.82 | 342.10 | 35.25 |
+| Paralelo (4 workers) | 4733.37 | 4260.73 | 4027.60 | 5852.03 | 744.59 | 101.41 |
+
+| Métrica | Valor |
+|---|---:|
+| Speedup (seq/par) | 2.88x |
+| Redução de latência média | 65.24% |
+| Ganho de throughput | 187.69% |
+| Corretude (itens gerados) | sequencial=480, paralelo=480 |
+
+## 3) Avaliação de desempenho
+
+### Metodologia
+
+- **O que foi medido:** latência por execução do relatório de recomendações em lote (ms) e throughput (produtos processados por segundo).
+- **Como foi medido:** script Node.js `scripts/benchmark-paralelismo.js`, medindo com `performance.now()`.
+- **Volume de dados:** catálogo base de 12 produtos (`src/data/produtos-ia.json`) expandido deterministicamente por fator 40, totalizando 480 produtos.
+- **Repetições:** 2 execuções de warmup + 7 repetições medidas por modo.
+- **Modos comparados:** sequencial (loop único na thread principal) vs paralelo (chunks distribuídos em 4 `worker_threads`, limitados pela CPU).
+- **Ambiente da execução registrada:** Node v25.8.1, Windows 10.0.26200, x64, 8 CPUs, 15.79 GB RAM.
+- **Reprodutibilidade:** `npm run benchmark:paralelismo`. Parâmetros opcionais via env: `BENCH_REPETICOES`, `BENCH_WARMUP`, `BENCH_FATOR`, `BENCH_LIMITE`, `BENCH_WORKERS`.
+
+### Interpretação
+
+- **Houve ganho claro com paralelismo:** o modo paralelo foi ~2.88x mais rápido na média, com redução de 65.24% na latência e aumento de 187.69% no throughput. Isso ocorre porque o cálculo de similaridade é CPU-bound e independente por produto, permitindo dividir o catálogo em chunks processados por workers.
+- **O ganho não é linear com 4 workers:** speedup 2.88x em vez de 4x é esperado. Há overhead de criação/coordenação de workers, serialização/cópia de dados entre threads, tempo de agregação dos resultados e variação de escalonamento do SO.
+- **Variabilidade maior no paralelo:** desvio padrão maior no paralelo (744.59 ms) indica influência de overhead de workers e concorrência do sistema; ainda assim, o pior caso paralelo (5852.03 ms) ficou bem abaixo do melhor caso sequencial (13110.58 ms).
+- **Decisão de arquitetura relacionada:** faz sentido manter recomendações/relatórios em módulo separado e paralelizável, pois essa carga é diferente do checkout. O checkout continua protegido pela fila serial da Parte 1, onde consistência importa mais que paralelismo bruto.
+
+## 4) Evidência de comunicação entre módulos
+
+### Teste direto no serviço de recomendações (`:3002`)
+
+```text
+HEALTH {"status":"ok","servico":"recomendacao-service","pid":10000,"timestamp":"2026-11-28T22:23:25.169Z"}
+RELATORIO {"modo":"paralelo","duracaoMs":242.23,"totalProdutos":12,"workers":8,"totalItens":12}
+```
+
+### Chamada da API principal (`:3001`) delegando ao serviço (`:3002`) via HTTP/REST
+
+```text
+STATUS 200
+BODY {"origem":"api-principal","destino":"http://localhost:3002","comunicacao":"HTTP/REST","servico":{"status":"ok","servico":"recomendacao-service","pid":10000,"timestamp":"2026-11-28T22:23:37.687Z"}}
+REL_STATUS 200
+REL {"origem":"api-principal","destino":"http://localhost:3002","comunicacao":"HTTP/REST","modo":"paralelo","duracaoMs":223.42,"totalProdutos":12,"workers":8}
+```
+
+### Logs do serviço de recomendações (evidência de recebimento real)
+
+```text
+{"ts":"2026-11-28T22:23:16.337Z","servico":"recomendacao-service","msg":"listen","porta":3002,"url":"http://localhost:3002"}
+{"ts":"2026-11-28T22:23:25.168Z","servico":"recomendacao-service","msg":"request","method":"GET","path":"/health"}
+{"ts":"2026-11-28T22:23:25.257Z","servico":"recomendacao-service","msg":"request","method":"POST","path":"/relatorio/paralelo"}
+{"ts":"2026-11-28T22:23:25.504Z","servico":"recomendacao-service","msg":"relatorio.paralelo","produtos":12,"workers":8,"duracaoMs":242.23}
+{"ts":"2026-11-28T22:23:37.687Z","servico":"recomendacao-service","msg":"request","method":"GET","path":"/health"}
+{"ts":"2026-11-28T22:23:37.748Z","servico":"recomendacao-service","msg":"request","method":"POST","path":"/relatorio/paralelo"}
+{"ts":"2026-11-28T22:23:37.971Z","servico":"recomendacao-service","msg":"relatorio.paralelo","produtos":12,"workers":8,"duracaoMs":223.42}
+```
+
+## Como executar
+
+```bash
+# API principal
+npm start
+
+# Serviço de recomendações (outro terminal)
+npm run start:recomendacao
+
+# Benchmark sequencial x paralelo
+npm run benchmark:paralelismo
+```
+
+Endpoints distribuídos (API principal, delega via HTTP):
+- `GET /api/recomendacoes/distribuido/health`
+- `POST /api/recomendacoes/distribuido/relatorio/sequencial`
+- `POST /api/recomendacoes/distribuido/relatorio/paralelo`
