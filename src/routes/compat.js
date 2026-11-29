@@ -1,7 +1,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
 import productService from '../services/ProductService.js';
@@ -10,9 +10,9 @@ import artesaoService from '../services/ArtesaoService.js';
 import carrinhoService from '../services/CarrinhoService.js';
 import pedidoService from '../services/PedidoService.js';
 import { createSerialQueue } from '../utils/serialQueue.js';
+import { enviarLista } from '../utils/paginacao.js';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-manuali-compat';
 
 const CATEGORIAS = [
@@ -113,7 +113,7 @@ function perfilFromUser(user, papel, extras = {}) {
   };
 }
 
-async function resolverArtesaoInfo(artesaoId) {
+function resolverArtesaoInfo(artesaoId) {
   if (!artesaoId) return null;
   try {
     const a = artesaoService.buscarPorId(artesaoId);
@@ -221,27 +221,54 @@ router.get('/categorias', asyncHandler(async (_req, res) => {
 // ---- Recomendações (ManualiFront) ----
 router.get('/recomendacoes/destaque', asyncHandler(async (req, res) => {
   const limite = Math.max(1, Math.min(50, Number(req.query.limite) || 8));
-  let produtos = await productService.listar();
-  produtos = produtos.filter(p => p.ativo !== false).slice(0, limite);
+  const { itens: produtos } = await productService.buscar({ ativo: true, limite });
   res.json({ data: produtos.map(p => ({ produto: produtoToManualiFrontDestaque(p) })) });
 }));
 
 // ---- Produtos ----
 router.get('/produtos', asyncHandler(async (req, res) => {
-  const { categoria, busca, artesaoId, incluirInativos } = req.query;
-  let produtos = await productService.listar();
-  if (!incluirInativos || incluirInativos === 'false') produtos = produtos.filter(p => p.ativo !== false);
-  if (categoria && categoria !== 'todos') {
-    const cat = CATEGORIAS.find(c => c.identificadorCategoria === categoria);
-    if (cat) produtos = produtos.filter(p => (p.categoria || '').toLowerCase() === cat.nomeCategoria.toLowerCase());
-  }
-  if (busca) {
-    const b = String(busca).toLowerCase();
-    produtos = produtos.filter(p => [p.nome, p.descricao, p.categoria].filter(Boolean).some(v => String(v).toLowerCase().includes(b)));
-  }
-  if (artesaoId) produtos = produtos.filter(p => p.artesaoId === artesaoId);
-  const enriched = await Promise.all(produtos.map(async p => produtoToFrontend(p, await resolverArtesaoInfo(p.artesaoId))));
-  res.json(enriched);
+  const { categoria, busca, artesaoId, incluirInativos, pagina, limite } = req.query;
+  const cat = categoria && categoria !== 'todos' ? CATEGORIAS.find(c => c.identificadorCategoria === categoria) : null;
+  const resultado = await productService.buscar({
+    termo: busca,
+    categoria: cat?.nomeCategoria,
+    artesaoId,
+    ativo: !incluirInativos || incluirInativos === 'false' ? true : undefined,
+    pagina,
+    limite
+  });
+  enviarLista(res, resultado, p => produtoToFrontend(p, resolverArtesaoInfo(p.artesaoId)));
+}));
+
+router.get('/products', asyncHandler(async (req, res) => {
+  const { categoria, busca, nome, artesaoId, incluirInativos, ativo, pagina, limite } = req.query;
+  const cat = categoria && categoria !== 'todos' ? CATEGORIAS.find(c => c.identificadorCategoria === categoria) : null;
+  const resultado = await productService.buscar({
+    termo: busca || nome,
+    categoria: categoria && categoria !== 'todos' ? (cat?.nomeCategoria || categoria) : undefined,
+    artesaoId,
+    ativo: ativo === 'true' ? true : ativo === 'false' ? false : (incluirInativos === 'true' ? undefined : true),
+    pagina,
+    limite
+  });
+  enviarLista(res, resultado, produtoToManualiFront);
+}));
+
+router.get('/products/search', asyncHandler(async (req, res) => {
+  const { nome, categoria, ativo, pagina, limite } = req.query;
+  const resultado = await productService.buscar({
+    nome,
+    categoria,
+    ativo: String(ativo) !== 'false',
+    pagina,
+    limite
+  });
+  enviarLista(res, resultado, produtoToManualiFront);
+}));
+
+router.get('/products/:id', asyncHandler(async (req, res) => {
+  const p = await productService.buscarPorId(req.params.id);
+  res.json(produtoToManualiFront(p));
 }));
 
 router.get('/produtos/:id/recomendacoes', asyncHandler(async (req, res) => {
@@ -328,20 +355,20 @@ router.delete('/produtos/:id', asyncHandler(async (req, res) => {
 // ---- Carrinho ----
 async function montarCarrinhoFrontend(usuarioId) {
   const { itens, total } = await carrinhoService.listarItens(usuarioId);
-  const itensCarrinho = await Promise.all((itens || []).filter(i => !i.produtoNaoEncontrado).map(async (i) => {
-    let produto;
-    try { produto = produtoToFrontend(await productService.buscarPorId(i.idProduto), await resolverArtesaoInfo((await productService.buscarPorId(i.idProduto)).artesaoId)); } catch {
-      produto = { identificadorProduto: i.idProduto, tituloProduto: i.nome || 'Produto', identificadorArtesao: '', nomeArtesao: '', nomeAtelie: '', identificadorCategoria: 'cat-1', nomeCategoria: '', precoEmCentavos: Math.round(Number(i.preco||0)*100), estoqueDisponivel: 0, urlImagem: i.imagem || '', descricaoCompleta: '', estatutoAtivo: true, notaAvaliacaoMedia: 5, totalAvaliacoes: 0 };
-    }
-    const quantidadeSolicitada = Number(i.quantidade || 0);
-    const subtotalEmCentavos = Math.round(Number(i.subtotal ?? (produto.precoEmCentavos/100)*quantidadeSolicitada) * 100) / 100;
+  const validos = (itens || []).filter(i => !i.produtoNaoEncontrado);
+  const produtos = await productService.buscarPorIds(validos.map(i => i.idProduto));
+  const itensCarrinho = validos.map((i) => {
+    const p = produtos.get(i.idProduto);
+    const produto = p
+      ? produtoToFrontend(p, resolverArtesaoInfo(p.artesaoId))
+      : { identificadorProduto: i.idProduto, tituloProduto: i.nome || 'Produto', identificadorArtesao: '', nomeArtesao: '', nomeAtelie: '', identificadorCategoria: 'cat-1', nomeCategoria: '', precoEmCentavos: Math.round(Number(i.preco||0)*100), estoqueDisponivel: 0, urlImagem: i.imagem || '', descricaoCompleta: '', estatutoAtivo: true, notaAvaliacaoMedia: 5, totalAvaliacoes: 0 };
     return {
       identificadorItemCarrinho: `${usuarioId}:${i.idProduto}`,
       produtoItem: produto,
-      quantidadeSolicitada,
+      quantidadeSolicitada: Number(i.quantidade || 0),
       subtotalEmCentavos: Math.round(Number(i.subtotal ?? 0) * 100),
     };
-  }));
+  });
   const valorTotalEmCentavos = itensCarrinho.reduce((a, i) => a + i.subtotalEmCentavos, 0);
   const quantidadeTotalItens = itensCarrinho.reduce((a, i) => a + i.quantidadeSolicitada, 0);
   return { itensCarrinho, valorTotalEmCentavos, quantidadeTotalItens };

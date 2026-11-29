@@ -33,20 +33,18 @@ class CarrinhoService {
     if (carrinho.itens.length === 0) {
       return { itens: [], total: 0 };
     }
-    const itensComDetalhes = await Promise.all(carrinho.itens.map(async item => {
-      try {
-        const produto = await productService.buscarPorId(item.idProduto);
-        return {
-          ...item,
-          nome: produto.nome,
-          preco: produto.preco,
-          imagem: produto.fotos && produto.fotos.length > 0 ? produto.fotos[0] : null,
-          subtotal: produto.preco * item.quantidade
-        };
-      } catch (e) {
-        return { ...item, produtoNaoEncontrado: true };
-      }
-    }));
+    const produtos = await productService.buscarPorIds(carrinho.itens.map(i => i.idProduto));
+    const itensComDetalhes = carrinho.itens.map(item => {
+      const produto = produtos.get(item.idProduto);
+      if (!produto) return { ...item, produtoNaoEncontrado: true };
+      return {
+        ...item,
+        nome: produto.nome,
+        preco: produto.preco,
+        imagem: produto.fotos && produto.fotos.length > 0 ? produto.fotos[0] : null,
+        subtotal: produto.preco * item.quantidade
+      };
+    });
     const total = itensComDetalhes.reduce((sum, i) => sum + (i.subtotal || 0), 0);
     return { itens: itensComDetalhes, total };
   }

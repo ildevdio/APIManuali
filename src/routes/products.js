@@ -2,6 +2,7 @@ import express from 'express';
 import productService from '../services/ProductService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
+import { enviarLista, lerBooleano } from '../utils/paginacao.js';
 
 const router = express.Router();
 
@@ -9,12 +10,16 @@ const schemas = {
   listar: {
     query: {
       categoria: { type: 'string', required: false, max: 100 },
-      ativo: { type: 'boolean', required: false }
+      ativo: { type: 'string', required: false, max: 5 },
+      pagina: { type: 'positiveInteger', required: false },
+      limite: { type: 'positiveInteger', required: false }
     }
   },
   buscarPorNome: {
     query: {
-      nome: { type: 'string', required: false, max: 100 }
+      nome: { type: 'string', required: false, max: 100 },
+      pagina: { type: 'positiveInteger', required: false },
+      limite: { type: 'positiveInteger', required: false }
     }
   },
   buscarPorId: {
@@ -58,29 +63,19 @@ const schemas = {
   }
 };
 
-// GET: /api/products
-router.get('/', asyncHandler(async (req, res) => {
-  const { categoria, ativo } = req.query;
-  let produtos = await productService.listar();
-
-  if (categoria) {
-    produtos = produtos.filter(p => p.categoria && p.categoria.toLowerCase().includes(categoria.toLowerCase()));
-  }
-
-  if (ativo !== undefined) {
-    const ativoBool = ativo === 'true';
-    produtos = produtos.filter(p => p.ativo === ativoBool);
-  }
-
-  res.json(produtos);
+// GET: /api/products?categoria=&ativo=&pagina=&limite=
+router.get('/', validate(schemas.listar), asyncHandler(async (req, res) => {
+  const { categoria, ativo, pagina, limite } = req.query;
+  const resultado = await productService.buscar({ categoria, ativo: lerBooleano(ativo), pagina, limite });
+  enviarLista(res, resultado);
 }));
 
-// GET: /api/products/search?nome=caneca
+// GET: /api/products/search?nome=caneca&pagina=&limite=
 router.get('/search', validate(schemas.buscarPorNome), asyncHandler(async (req, res) => {
-  const { nome } = req.query;
-  const produtos = await productService.buscarPorNome(nome);
-  res.json(produtos);
-}))
+  const { nome, pagina, limite } = req.query;
+  const resultado = await productService.buscar({ nome, pagina, limite });
+  enviarLista(res, resultado);
+}));
 
 // GET: /api/products/5
 router.get('/:id', validate(schemas.buscarPorId), asyncHandler(async (req, res) => {
