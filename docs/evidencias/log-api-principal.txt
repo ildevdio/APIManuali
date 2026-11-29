@@ -1,0 +1,9 @@
+🚀 Servidor rodando na porta 3101
+📚 Documentação Swagger: http://localhost:3101/api-docs
+🔍 Health check: http://localhost:3101/health
+{"ts":"2026-11-29T21:21:13.775Z","servico":"api-principal","pid":18228,"msg":"chamada.recomendacao-service","method":"GET","url":"http://localhost:3102/health","requestId":"1a7dfddd-fc97-46d3-80b2-9fcf2854e040","status":200,"duracaoMs":38.55}
+{"ts":"2026-11-29T21:21:14.035Z","servico":"api-principal","pid":18228,"msg":"chamada.recomendacao-service","method":"POST","url":"http://localhost:3102/relatorio/paralelo","requestId":"eae6f47a-b537-46b1-9e77-317f57c4bfcf","status":200,"duracaoMs":195.75}
+{"ts":"2026-11-29T21:21:14.051Z","servico":"api-principal","pid":18228,"msg":"chamada.recomendacao-service","method":"POST","url":"http://localhost:3102/relatorio/paralelo","requestId":"669eaf97-8e20-47d8-b837-b82ad75ffc33","status":200,"duracaoMs":12.88}
+{"ts":"2026-11-29T21:21:15.714Z","servico":"api-principal","pid":18228,"msg":"chamada.recomendacao-service","method":"POST","url":"http://localhost:3102/relatorio/sequencial","requestId":"0b8e17a5-d8fb-4278-a5c9-030bd86708bc","status":200,"duracaoMs":1660.83}
+{"ts":"2026-11-29T21:21:16.243Z","servico":"api-principal","pid":18228,"msg":"chamada.recomendacao-service","method":"POST","url":"http://localhost:3102/relatorio/paralelo","requestId":"4c922be2-fc27-4d75-8996-20be1cb248fa","status":200,"duracaoMs":526.36}
+{"ts":"2026-11-29T21:21:16.258Z","servico":"api-principal","pid":18228,"msg":"chamada.recomendacao-service","method":"GET","url":"http://localhost:3102/health","requestId":"37c96096-256f-47a4-87b0-2eeac32ee379","erro":"ECONNREFUSED"}

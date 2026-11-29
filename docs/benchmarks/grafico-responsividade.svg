@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270" width="720" height="270" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="720" height="270" fill="#ffffff"/>
+<text x="20" y="26" font-size="16" font-weight="600" fill="#1f2933">Serviço responde a /health durante um relatório de 920 produtos?</text>
+<text x="20" y="44" font-size="12" fill="#52606d">Pior latência de /health (barra escura) comparada à duração do relatório (barra clara), em ms</text>
+<text x="140" y="94" font-size="13" text-anchor="end" fill="#1f2933" font-weight="600">Relatório sequencial</text>
+<rect x="150" y="76" width="540" height="26" fill="#d9e2ec"/>
+<text x="684" y="93" font-size="11" text-anchor="end" fill="#334e68">relatório: 7319.7 ms</text>
+<rect x="150" y="108" width="537.98081888602" height="26" fill="#c0392b"/>
+<text x="681.98081888602" y="125" font-size="11" text-anchor="end" fill="#ffffff" font-weight="600">/health máx: 7292.33 ms (1 sonda respondida)</text>
+<text x="140" y="194" font-size="13" text-anchor="end" fill="#1f2933" font-weight="600">Relatório paralelo</text>
+<rect x="150" y="176" width="122.53043157506454" height="26" fill="#d9e2ec"/>
+<text x="266.53043157506454" y="193" font-size="11" text-anchor="end" fill="#334e68">relatório: 1660.9 ms</text>
+<rect x="150" y="208" width="2.4573957949096155" height="26" fill="#2a9d8f"/>
+<text x="158.45739579490962" y="225" font-size="11" fill="#2a9d8f" font-weight="600">/health máx: 33.31 ms (51 sondas respondidas)</text>
+</svg>

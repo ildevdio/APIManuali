@@ -1,0 +1,11 @@
+{"ts":"2026-11-29T21:21:13.374Z","servico":"recomendacao-service","pid":15956,"msg":"listen","porta":3102,"url":"http://localhost:3102"}
+{"ts":"2026-11-29T21:21:13.471Z","servico":"recomendacao-service","pid":15956,"msg":"request","method":"GET","path":"/health","status":200,"origem":"externo","duracaoMs":2.82}
+{"ts":"2026-11-29T21:21:13.770Z","servico":"recomendacao-service","pid":15956,"msg":"request","method":"GET","path":"/health","status":200,"origem":"api-principal","requestId":"1a7dfddd-fc97-46d3-80b2-9fcf2854e040","duracaoMs":0.48}
+{"ts":"2026-11-29T21:21:14.034Z","servico":"recomendacao-service","pid":15956,"msg":"relatorio.paralelo","produtos":328,"fonteDados":"api-principal","workers":12,"modoExecutado":"paralelo","duracaoMs":182.91}
+{"ts":"2026-11-29T21:21:14.034Z","servico":"recomendacao-service","pid":15956,"msg":"request","method":"POST","path":"/relatorio/paralelo","status":200,"origem":"api-principal","requestId":"eae6f47a-b537-46b1-9e77-317f57c4bfcf","duracaoMs":183.68}
+{"ts":"2026-11-29T21:21:14.050Z","servico":"recomendacao-service","pid":15956,"msg":"relatorio.paralelo","produtos":23,"fonteDados":"catalogo-servico","workers":1,"modoExecutado":"sequencial (abaixo do limiar)","duracaoMs":9.86}
+{"ts":"2026-11-29T21:21:14.050Z","servico":"recomendacao-service","pid":15956,"msg":"request","method":"POST","path":"/relatorio/paralelo","status":200,"origem":"api-principal","requestId":"669eaf97-8e20-47d8-b837-b82ad75ffc33","duracaoMs":10.44}
+{"ts":"2026-11-29T21:21:15.713Z","servico":"recomendacao-service","pid":15956,"msg":"relatorio.sequencial","produtos":460,"fonteDados":"catalogo-servico","duracaoMs":1658.65}
+{"ts":"2026-11-29T21:21:15.714Z","servico":"recomendacao-service","pid":15956,"msg":"request","method":"POST","path":"/relatorio/sequencial","status":200,"origem":"api-principal","requestId":"0b8e17a5-d8fb-4278-a5c9-030bd86708bc","duracaoMs":1659.23}
+{"ts":"2026-11-29T21:21:16.241Z","servico":"recomendacao-service","pid":15956,"msg":"relatorio.paralelo","produtos":460,"fonteDados":"catalogo-servico","workers":4,"modoExecutado":"paralelo","duracaoMs":523.79}
+{"ts":"2026-11-29T21:21:16.242Z","servico":"recomendacao-service","pid":15956,"msg":"request","method":"POST","path":"/relatorio/paralelo","status":200,"origem":"api-principal","requestId":"4c922be2-fc27-4d75-8996-20be1cb248fa","duracaoMs":524.73}
