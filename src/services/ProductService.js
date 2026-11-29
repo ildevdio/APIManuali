@@ -1,7 +1,25 @@
-import { PrismaClient } from '@prisma/client';
-const prisma = new PrismaClient();
+import { prisma } from '../db.js';
 import { NotFoundError, BadRequestError, ConflictError } from '../utils/errors.js';
 import { agruparItens } from '../utils/agruparItens.js';
+import { cacheProdutos } from '../utils/cache.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LIMITE_MAXIMO = 100;
+
+function texto(valor) {
+  if (valor === undefined || valor === null) return undefined;
+  const t = String(valor).trim();
+  return t || undefined;
+}
+
+function inteiroPositivo(valor) {
+  const n = Number.parseInt(valor, 10);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+function contem(valor) {
+  return { contains: valor, mode: 'insensitive' };
+}
 
 const PRODUCT_SELECT = {
   id: true,
@@ -72,8 +90,10 @@ class ProductService {
       throw new BadRequestError('Preço deve ser maior que zero.');
     }
 
-    const categoria = await garantirCategoria(dto.categoria);
-    const artesaoId = await garantirArtesao(dto.artesaoId);
+    const [categoria, artesaoId] = await Promise.all([
+      garantirCategoria(dto.categoria),
+      garantirArtesao(dto.artesaoId)
+    ]);
     const fotos = this._normalizarFotos(dto, []);
 
     const produto = await prisma.product.create({
@@ -91,38 +111,91 @@ class ProductService {
       select: PRODUCT_SELECT
     });
 
-    const dtoResult = produtoToDto(produto);
-    return dtoResult;
-  }
-
-  async listar() {
-    const produtos = await prisma.product.findMany({
-      select: PRODUCT_SELECT,
-      orderBy: { id: 'asc' }
-    });
-    return produtos.map(produtoToDto);
-  }
-
-  async buscarPorId(id) {
-    const produto = await prisma.product.findUnique({
-      where: { id },
-      select: PRODUCT_SELECT
-    });
-    if (!produto) {
-      throw new NotFoundError(`Produto com Id ${id} não foi encontrado...`);
-    }
+    cacheProdutos.invalidar();
     return produtoToDto(produto);
   }
 
-  async buscarPorNome(nome) {
-    const products = await prisma.product.findMany({
-      select: PRODUCT_SELECT,
-      where: {
-        nome: { contains: nome, mode: 'insensitive' }
-      },
-      orderBy: { id: 'asc' }
+  // Filtros e paginação executados no banco. Sem `limite` devolve tudo (contrato antigo).
+  async buscar({ nome, termo, categoria, ativo, artesaoId, pagina, limite } = {}) {
+    const f = {
+      nome: texto(nome),
+      termo: texto(termo),
+      categoria: texto(categoria),
+      ativo: typeof ativo === 'boolean' ? ativo : undefined,
+      artesaoId: texto(artesaoId),
+      take: inteiroPositivo(limite) ? Math.min(inteiroPositivo(limite), LIMITE_MAXIMO) : undefined
+    };
+    f.pagina = f.take ? inteiroPositivo(pagina) || 1 : undefined;
+
+    if (f.artesaoId && !UUID.test(f.artesaoId)) {
+      return { itens: [], total: 0, pagina: f.pagina, limite: f.take };
+    }
+
+    return cacheProdutos.obter(`lista:${JSON.stringify(f)}`, async () => {
+      const where = {};
+      if (f.ativo !== undefined) where.ativo = f.ativo;
+      if (f.artesaoId) where.artesaoId = f.artesaoId;
+      if (f.categoria) where.categoria = { nome: contem(f.categoria) };
+      if (f.nome) where.nome = contem(f.nome);
+      if (f.termo) {
+        where.OR = [
+          { nome: contem(f.termo) },
+          { descricao: contem(f.termo) },
+          { categoria: { nome: contem(f.termo) } }
+        ];
+      }
+
+      const consulta = { where, select: PRODUCT_SELECT, orderBy: { id: 'asc' } };
+
+      if (!f.take) {
+        const produtos = await prisma.product.findMany(consulta);
+        return { itens: produtos.map(produtoToDto), total: produtos.length };
+      }
+
+      const [produtos, total] = await Promise.all([
+        prisma.product.findMany({ ...consulta, skip: (f.pagina - 1) * f.take, take: f.take }),
+        prisma.product.count({ where })
+      ]);
+      return { itens: produtos.map(produtoToDto), total, pagina: f.pagina, limite: f.take };
     });
-    return products.map(produtoToDto);
+  }
+
+  async listar() {
+    return [...(await this.buscar()).itens];
+  }
+
+  async buscarPorId(id) {
+    if (!UUID.test(String(id))) {
+      throw new NotFoundError(`Produto com Id ${id} não foi encontrado...`);
+    }
+    return cacheProdutos.obter(`id:${id}`, async () => {
+      const produto = await prisma.product.findUnique({
+        where: { id },
+        select: PRODUCT_SELECT
+      });
+      if (!produto) {
+        throw new NotFoundError(`Produto com Id ${id} não foi encontrado...`);
+      }
+      return produtoToDto(produto);
+    });
+  }
+
+  // Uma única query para vários ids (evita N+1). Ids inexistentes ficam fora do Map.
+  async buscarPorIds(ids) {
+    const validos = [...new Set((ids || []).map(String))].filter(id => UUID.test(id)).sort();
+    if (validos.length === 0) return new Map();
+    const produtos = await cacheProdutos.obter(`ids:${validos.join(',')}`, async () => {
+      const encontrados = await prisma.product.findMany({
+        where: { id: { in: validos } },
+        select: PRODUCT_SELECT
+      });
+      return encontrados.map(produtoToDto);
+    });
+    return new Map(produtos.map(p => [p.id, p]));
+  }
+
+  async buscarPorNome(nome) {
+    return [...(await this.buscar({ nome })).itens];
   }
 
   async atualizar(id, dto) {
@@ -131,8 +204,10 @@ class ProductService {
       throw new NotFoundError(`Produto com Id ${id} não foi encontrado...`);
     }
 
-    const categoria = await garantirCategoria(dto.categoria);
-    const artesaoId = await garantirArtesao(dto.artesaoId);
+    const [categoria, artesaoId] = await Promise.all([
+      garantirCategoria(dto.categoria),
+      garantirArtesao(dto.artesaoId)
+    ]);
 
     const fotos = this._normalizarFotos(dto, existente.fotos || []);
 
@@ -152,6 +227,7 @@ class ProductService {
       select: PRODUCT_SELECT
     });
 
+    cacheProdutos.invalidar();
     return produtoToDto(produto);
   }
 
@@ -161,6 +237,7 @@ class ProductService {
       throw new NotFoundError(`Produto com Id ${id} não foi encontrado...`);
     }
     await prisma.product.delete({ where: { id } });
+    cacheProdutos.invalidar();
   }
 
   async reservarEstoque(itens) {
@@ -206,6 +283,7 @@ class ProductService {
         }
       }
     });
+    cacheProdutos.invalidar();
 
     return pedidos.map(({ idProduto, quantidade }) => ({
       idProduto,
@@ -215,15 +293,15 @@ class ProductService {
   }
 
   async devolverEstoque(itens) {
-    for (const { idProduto, quantidade } of itens) {
-      const produto = await prisma.product.findUnique({ where: { id: idProduto } });
-      if (produto) {
-        await prisma.product.update({
-          where: { id: idProduto },
-          data: { estoque: { increment: quantidade } }
-        });
-      }
-    }
+    if (!itens || itens.length === 0) return;
+    // Um único lote transacional; ids que não existem mais são ignorados (count 0).
+    await prisma.$transaction(itens.map(({ idProduto, quantidade }) =>
+      prisma.product.updateMany({
+        where: { id: idProduto },
+        data: { estoque: { increment: quantidade } }
+      })
+    ));
+    cacheProdutos.invalidar();
   }
 }
 
