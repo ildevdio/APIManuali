@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" width="720" height="440" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="720" height="440" fill="#ffffff"/>
+<text x="60" y="26" font-size="16" font-weight="600" fill="#1f2933">Speedup do relatório de recomendações por número de workers</text>
+<text x="60" y="44" font-size="12" fill="#52606d">Tempo sequencial ÷ tempo paralelo · AMD Ryzen 5 5600X 6-Core Processor (12 threads)</text>
+<line x1="60" x2="550" y1="384" y2="384" stroke="#e4e7eb" stroke-width="1" />
+<text x="52" y="388" font-size="11" text-anchor="end" fill="#52606d">0x</text>
+<line x1="60" x2="550" y1="318.4" y2="318.4" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="52" y="322.4" font-size="11" text-anchor="end" fill="#52606d">1x</text>
+<line x1="60" x2="550" y1="252.79999999999998" y2="252.79999999999998" stroke="#e4e7eb" stroke-width="1" />
+<text x="52" y="256.79999999999995" font-size="11" text-anchor="end" fill="#52606d">2x</text>
+<line x1="60" x2="550" y1="187.20000000000002" y2="187.20000000000002" stroke="#e4e7eb" stroke-width="1" />
+<text x="52" y="191.20000000000002" font-size="11" text-anchor="end" fill="#52606d">3x</text>
+<line x1="60" x2="550" y1="121.59999999999997" y2="121.59999999999997" stroke="#e4e7eb" stroke-width="1" />
+<text x="52" y="125.59999999999997" font-size="11" text-anchor="end" fill="#52606d">4x</text>
+<line x1="60" x2="550" y1="56" y2="56" stroke="#e4e7eb" stroke-width="1" />
+<text x="52" y="60" font-size="11" text-anchor="end" fill="#52606d">5x</text>
+<text x="110.54545454545455" y="334.4" font-size="11" fill="#c0392b">abaixo da linha vermelha: paralelo mais lento que o sequencial</text>
+<text x="60" y="402" font-size="11" text-anchor="middle" fill="#52606d">1</text>
+<text x="104.54545454545455" y="402" font-size="11" text-anchor="middle" fill="#52606d">2</text>
+<text x="193.63636363636363" y="402" font-size="11" text-anchor="middle" fill="#52606d">4</text>
+<text x="282.72727272727275" y="402" font-size="11" text-anchor="middle" fill="#52606d">6</text>
+<text x="371.8181818181818" y="402" font-size="11" text-anchor="middle" fill="#52606d">8</text>
+<text x="550" y="402" font-size="11" text-anchor="middle" fill="#52606d">12</text>
+<text x="305" y="426" font-size="12" text-anchor="middle" fill="#52606d">workers (1 = sequencial)</text>
+<polyline fill="none" stroke="#9aa5b1" stroke-width="2.5" points="60,318.4 104.54545454545455,375.472 193.63636363636363,376.128 282.72727272727275,376.784 371.8181818181818,378.096 550,379.408"/>
+<circle cx="60" cy="318.4" r="3.5" fill="#9aa5b1"/>
+<circle cx="104.54545454545455" cy="375.472" r="3.5" fill="#9aa5b1"/>
+<circle cx="193.63636363636363" cy="376.128" r="3.5" fill="#9aa5b1"/>
+<circle cx="282.72727272727275" cy="376.784" r="3.5" fill="#9aa5b1"/>
+<circle cx="371.8181818181818" cy="378.096" r="3.5" fill="#9aa5b1"/>
+<circle cx="550" cy="379.408" r="3.5" fill="#9aa5b1"/>
+<text x="558" y="383.408" font-size="12" fill="#9aa5b1" font-weight="600">23 produtos (0.07x)</text>
+<polyline fill="none" stroke="#6c8ebf" stroke-width="2.5" points="60,318.4 104.54545454545455,307.248 193.63636363636363,284.944 282.72727272727275,288.224 371.8181818181818,311.84 550,324.96"/>
+<circle cx="60" cy="318.4" r="3.5" fill="#6c8ebf"/>
+<circle cx="104.54545454545455" cy="307.248" r="3.5" fill="#6c8ebf"/>
+<circle cx="193.63636363636363" cy="284.944" r="3.5" fill="#6c8ebf"/>
+<circle cx="282.72727272727275" cy="288.224" r="3.5" fill="#6c8ebf"/>
+<circle cx="371.8181818181818" cy="311.84" r="3.5" fill="#6c8ebf"/>
+<circle cx="550" cy="324.96" r="3.5" fill="#6c8ebf"/>
+<text x="558" y="328.96" font-size="12" fill="#6c8ebf" font-weight="600">115 produtos (0.9x)</text>
+<polyline fill="none" stroke="#2a9d8f" stroke-width="2.5" points="60,318.4 104.54545454545455,271.168 193.63636363636363,241.648 282.72727272727275,217.376 371.8181818181818,242.96 550,248.208"/>
+<circle cx="60" cy="318.4" r="3.5" fill="#2a9d8f"/>
+<circle cx="104.54545454545455" cy="271.168" r="3.5" fill="#2a9d8f"/>
+<circle cx="193.63636363636363" cy="241.648" r="3.5" fill="#2a9d8f"/>
+<circle cx="282.72727272727275" cy="217.376" r="3.5" fill="#2a9d8f"/>
+<circle cx="371.8181818181818" cy="242.96" r="3.5" fill="#2a9d8f"/>
+<circle cx="550" cy="248.208" r="3.5" fill="#2a9d8f"/>
+<text x="558" y="252.208" font-size="12" fill="#2a9d8f" font-weight="600">230 produtos (2.07x)</text>
+<polyline fill="none" stroke="#e76f51" stroke-width="2.5" points="60,318.4 104.54545454545455,298.72 193.63636363636363,210.816 282.72727272727275,141.28 371.8181818181818,161.61599999999999 550,163.58400000000003"/>
+<circle cx="60" cy="318.4" r="3.5" fill="#e76f51"/>
+<circle cx="104.54545454545455" cy="298.72" r="3.5" fill="#e76f51"/>
+<circle cx="193.63636363636363" cy="210.816" r="3.5" fill="#e76f51"/>
+<circle cx="282.72727272727275" cy="141.28" r="3.5" fill="#e76f51"/>
+<circle cx="371.8181818181818" cy="161.61599999999999" r="3.5" fill="#e76f51"/>
+<circle cx="550" cy="163.58400000000003" r="3.5" fill="#e76f51"/>
+<text x="558" y="167.58400000000003" font-size="12" fill="#e76f51" font-weight="600">460 produtos (3.36x)</text>
+<polyline fill="none" stroke="#7b2cbf" stroke-width="2.5" points="60,318.4 104.54545454545455,307.248 193.63636363636363,221.968 282.72727272727275,166.86399999999998 371.8181818181818,113.072 550,107.82400000000001"/>
+<circle cx="60" cy="318.4" r="3.5" fill="#7b2cbf"/>
+<circle cx="104.54545454545455" cy="307.248" r="3.5" fill="#7b2cbf"/>
+<circle cx="193.63636363636363" cy="221.968" r="3.5" fill="#7b2cbf"/>
+<circle cx="282.72727272727275" cy="166.86399999999998" r="3.5" fill="#7b2cbf"/>
+<circle cx="371.8181818181818" cy="113.072" r="3.5" fill="#7b2cbf"/>
+<circle cx="550" cy="107.82400000000001" r="3.5" fill="#7b2cbf"/>
+<text x="558" y="111.82400000000001" font-size="12" fill="#7b2cbf" font-weight="600">920 produtos (4.21x)</text>
+</svg>

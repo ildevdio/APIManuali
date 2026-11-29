@@ -1,0 +1,31 @@
+[
+  { "id": "ART-001", "nome": "Boneco de barro Vitalino - Vaqueiro", "descricao": "Escultura em barro cozido inspirada na tradição de Mestre Vitalino, modelada à mão no Alto do Moura", "categoria": "ceramica", "municipio": "Caruaru", "preco": 120.0, "estoque": 14, "ativo": true },
+  { "id": "ART-002", "nome": "Boneco de barro - Banda de pífanos", "descricao": "Conjunto de figuras em barro pintado representando banda de pífanos do agreste pernambucano", "categoria": "ceramica", "municipio": "Caruaru", "preco": 240.0, "estoque": 6, "ativo": true },
+  { "id": "ART-003", "nome": "Moringa de barro artesanal", "descricao": "Moringa em barro cozido feita no torno, mantém a água fresca, acabamento rústico", "categoria": "ceramica", "municipio": "Tracunhaém", "preco": 65.0, "estoque": 25, "ativo": true },
+  { "id": "ART-004", "nome": "Santo de barro de Tracunhaém", "descricao": "Imagem sacra modelada em barro pela tradição ceramista de Tracunhaém, peça única", "categoria": "ceramica", "municipio": "Tracunhaém", "preco": 180.0, "estoque": 4, "ativo": true },
+
+  { "id": "ART-005", "nome": "Xilogravura - O vaqueiro e o sertão", "descricao": "Xilogravura impressa à mão em papel, matriz de umburana entalhada, temática sertaneja", "categoria": "xilogravura", "municipio": "Bezerros", "preco": 90.0, "estoque": 18, "ativo": true },
+  { "id": "ART-006", "nome": "Xilogravura - Frevo e passistas", "descricao": "Gravura em madeira retratando passistas de frevo com sombrinha, impressão artesanal", "categoria": "xilogravura", "municipio": "Bezerros", "preco": 85.0, "estoque": 20, "ativo": true },
+  { "id": "ART-007", "nome": "Folheto de cordel com capa em xilogravura", "descricao": "Literatura de cordel com capa em xilogravura original, poesia popular nordestina", "categoria": "xilogravura", "municipio": "Bezerros", "preco": 15.0, "estoque": 60, "ativo": true },
+  { "id": "ART-008", "nome": "Matriz de xilogravura entalhada", "descricao": "Matriz em madeira de umburana entalhada à mão, peça de coleção do mestre gravador", "categoria": "xilogravura", "municipio": "Bezerros", "preco": 320.0, "estoque": 2, "ativo": true },
+
+  { "id": "ART-009", "nome": "Toalha de mesa em renda renascença", "descricao": "Toalha bordada em renda renascença feita à mão com linha de algodão, pontos tradicionais", "categoria": "renda", "municipio": "Pesqueira", "preco": 450.0, "estoque": 5, "ativo": true },
+  { "id": "ART-010", "nome": "Centro de mesa em renda renascença", "descricao": "Centro de mesa redondo em renda renascença, trabalho manual das rendeiras do agreste", "categoria": "renda", "municipio": "Pesqueira", "preco": 160.0, "estoque": 11, "ativo": true },
+  { "id": "ART-011", "nome": "Blusa com aplicação de renda renascença", "descricao": "Blusa de algodão com aplicação de renda renascença bordada à mão", "categoria": "renda", "municipio": "Poção", "preco": 210.0, "estoque": 8, "ativo": true },
+  { "id": "ART-012", "nome": "Caminho de mesa em bordado labirinto", "descricao": "Caminho de mesa em linho com bordado labirinto desfiado à mão", "categoria": "renda", "municipio": "Pesqueira", "preco": 190.0, "estoque": 7, "ativo": true },
+
+  { "id": "ART-013", "nome": "Mamulengo - Boneco Simão", "descricao": "Boneco de mamulengo esculpido em madeira mulungu e pintado à mão, teatro de bonecos popular", "categoria": "madeira", "municipio": "Glória do Goitá", "preco": 150.0, "estoque": 9, "ativo": true },
+  { "id": "ART-014", "nome": "Mamulengo - Casal de bonecos", "descricao": "Par de bonecos de mamulengo em madeira mulungu com roupas de chita costuradas à mão", "categoria": "madeira", "municipio": "Glória do Goitá", "preco": 260.0, "estoque": 5, "ativo": true },
+  { "id": "ART-015", "nome": "Carranca entalhada em madeira", "descricao": "Carranca esculpida em madeira, figura protetora tradicional das embarcações do São Francisco", "categoria": "madeira", "municipio": "Petrolina", "preco": 280.0, "estoque": 6, "ativo": true },
+  { "id": "ART-016", "nome": "Gamela de madeira entalhada", "descricao": "Gamela esculpida em madeira maciça, peça utilitária para servir, acabamento natural", "categoria": "madeira", "municipio": "Lagoa do Carro", "preco": 95.0, "estoque": 15, "ativo": true },
+
+  { "id": "ART-017", "nome": "Chapéu de couro de vaqueiro", "descricao": "Chapéu de couro curtido costurado à mão no estilo do vaqueiro sertanejo, com bordado", "categoria": "couro", "municipio": "Serra Talhada", "preco": 230.0, "estoque": 10, "ativo": true },
+  { "id": "ART-018", "nome": "Sandália de couro artesanal", "descricao": "Sandália de couro legítimo costurada à mão, solado reforçado, modelo sertanejo", "categoria": "couro", "municipio": "Serra Talhada", "preco": 110.0, "estoque": 22, "ativo": true },
+  { "id": "ART-019", "nome": "Bolsa de couro com bordado sertanejo", "descricao": "Bolsa de couro curtido com bordado sertanejo e costura manual, alça regulável", "categoria": "couro", "municipio": "Cabrobó", "preco": 270.0, "estoque": 7, "ativo": true },
+  { "id": "ART-020", "nome": "Gibão de couro de vaqueiro", "descricao": "Gibão de couro curtido costurado à mão, vestimenta tradicional do vaqueiro do sertão", "categoria": "couro", "municipio": "Serra Talhada", "preco": 690.0, "estoque": 2, "ativo": true },
+
+  { "id": "ART-021", "nome": "Sombrinha de frevo artesanal", "descricao": "Sombrinha de frevo colorida montada à mão, tecido nas cores tradicionais do carnaval", "categoria": "carnaval", "municipio": "Recife", "preco": 45.0, "estoque": 40, "ativo": true },
+  { "id": "ART-022", "nome": "Boneco gigante de Olinda em miniatura", "descricao": "Réplica em miniatura dos bonecos gigantes do carnaval de Olinda, papel machê pintado à mão", "categoria": "carnaval", "municipio": "Olinda", "preco": 135.0, "estoque": 12, "ativo": true },
+  { "id": "ART-023", "nome": "Estandarte de maracatu bordado", "descricao": "Estandarte de maracatu de baque solto bordado com lantejoulas e fios dourados", "categoria": "carnaval", "municipio": "Nazaré da Mata", "preco": 380.0, "estoque": 3, "ativo": true },
+  { "id": "ART-024", "nome": "Gola de caboclo de lança bordada", "descricao": "Gola de caboclo de lança de maracatu rural bordada com miçangas e lantejoulas à mão", "categoria": "carnaval", "municipio": "Nazaré da Mata", "preco": 520.0, "estoque": 2, "ativo": false }
+]

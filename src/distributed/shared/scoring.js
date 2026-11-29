@@ -18,8 +18,12 @@ export function jaccardTokens(aTokens, bTokens) {
   return union === 0 ? 0 : inter / union;
 }
 
+function mesmoProduto(a, b) {
+  return a === b || (a?.id != null && a.id === b?.id);
+}
+
 export function scoreSimilaridade(base, candidato) {
-  if (!base || !candidato || base.id === candidato.id) return -1;
+  if (!base || !candidato || mesmoProduto(base, candidato)) return -1;
 
   const catBase = String(base.categoria || '').toLowerCase().trim();
   const catCand = String(candidato.categoria || '').toLowerCase().trim();
@@ -52,7 +56,7 @@ export function scoreSimilaridade(base, candidato) {
 export function recomendarParaProduto(base, catalogo, limite = 4) {
   const recomendacoes = [];
   for (const candidato of catalogo) {
-    if (!candidato || candidato.id === base.id) continue;
+    if (!candidato || mesmoProduto(base, candidato)) continue;
     if (candidato.ativo === false) continue;
     const score = scoreSimilaridade(base, candidato);
     recomendacoes.push({

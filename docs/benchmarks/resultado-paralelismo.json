@@ -1,0 +1,521 @@
+{
+  "ambiente": {
+    "data": "2026-11-29T21:11:14.338Z",
+    "node": "v24.22.1",
+    "plataforma": "win32 10.0.26200",
+    "arquitetura": "x64",
+    "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+    "cpusLogicas": 12,
+    "ramTotalGb": 15.89
+  },
+  "configuracao": {
+    "produtosBase": 24,
+    "fatores": [
+      1,
+      5,
+      10,
+      20,
+      40
+    ],
+    "workers": [
+      2,
+      4,
+      6,
+      8,
+      12
+    ],
+    "repeticoes": 5,
+    "warmup": 1,
+    "limitePorProduto": 4
+  },
+  "matriz": [
+    {
+      "fator": 1,
+      "produtos": 23,
+      "sequencial": {
+        "n": 5,
+        "meanMs": 4.16,
+        "medianMs": 4.16,
+        "p95Ms": 4.43,
+        "p99Ms": 4.43,
+        "minMs": 3.78,
+        "maxMs": 4.43,
+        "stdDevMs": 0.23,
+        "throughput": 5528.8
+      },
+      "paralelo": [
+        {
+          "workers": 2,
+          "n": 5,
+          "meanMs": 31.65,
+          "medianMs": 31.59,
+          "p95Ms": 33.55,
+          "p99Ms": 33.55,
+          "minMs": 30.3,
+          "maxMs": 33.55,
+          "stdDevMs": 1.09,
+          "throughput": 726.7,
+          "speedup": 0.13,
+          "eficiencia": 0.07
+        },
+        {
+          "workers": 4,
+          "n": 5,
+          "meanMs": 34.14,
+          "medianMs": 35.02,
+          "p95Ms": 37.17,
+          "p99Ms": 37.17,
+          "minMs": 30.65,
+          "maxMs": 37.17,
+          "stdDevMs": 2.64,
+          "throughput": 673.7,
+          "speedup": 0.12,
+          "eficiencia": 0.03
+        },
+        {
+          "workers": 6,
+          "n": 5,
+          "meanMs": 37.69,
+          "medianMs": 37.82,
+          "p95Ms": 39.56,
+          "p99Ms": 39.56,
+          "minMs": 35.75,
+          "maxMs": 39.56,
+          "stdDevMs": 1.57,
+          "throughput": 610.2,
+          "speedup": 0.11,
+          "eficiencia": 0.02
+        },
+        {
+          "workers": 8,
+          "n": 5,
+          "meanMs": 47.22,
+          "medianMs": 46.81,
+          "p95Ms": 48.93,
+          "p99Ms": 48.93,
+          "minMs": 45.98,
+          "maxMs": 48.93,
+          "stdDevMs": 1.17,
+          "throughput": 487.1,
+          "speedup": 0.09,
+          "eficiencia": 0.01
+        },
+        {
+          "workers": 12,
+          "n": 5,
+          "meanMs": 63.49,
+          "medianMs": 60.53,
+          "p95Ms": 73.4,
+          "p99Ms": 73.4,
+          "minMs": 59.45,
+          "maxMs": 73.4,
+          "stdDevMs": 5.17,
+          "throughput": 362.3,
+          "speedup": 0.07,
+          "eficiencia": 0.01
+        }
+      ],
+      "identico": true
+    },
+    {
+      "fator": 5,
+      "produtos": 115,
+      "sequencial": {
+        "n": 5,
+        "meanMs": 103.17,
+        "medianMs": 103.54,
+        "p95Ms": 104.81,
+        "p99Ms": 104.81,
+        "minMs": 101.84,
+        "maxMs": 104.81,
+        "stdDevMs": 1.14,
+        "throughput": 1114.7
+      },
+      "paralelo": [
+        {
+          "workers": 2,
+          "n": 5,
+          "meanMs": 88.04,
+          "medianMs": 87.92,
+          "p95Ms": 89.87,
+          "p99Ms": 89.87,
+          "minMs": 86.74,
+          "maxMs": 89.87,
+          "stdDevMs": 1.07,
+          "throughput": 1306.2,
+          "speedup": 1.17,
+          "eficiencia": 0.59
+        },
+        {
+          "workers": 4,
+          "n": 5,
+          "meanMs": 68.52,
+          "medianMs": 67.52,
+          "p95Ms": 71.51,
+          "p99Ms": 71.51,
+          "minMs": 65.12,
+          "maxMs": 71.51,
+          "stdDevMs": 2.53,
+          "throughput": 1678.3,
+          "speedup": 1.51,
+          "eficiencia": 0.38
+        },
+        {
+          "workers": 6,
+          "n": 5,
+          "meanMs": 70.49,
+          "medianMs": 69.75,
+          "p95Ms": 75.47,
+          "p99Ms": 75.47,
+          "minMs": 66.99,
+          "maxMs": 75.47,
+          "stdDevMs": 2.91,
+          "throughput": 1631.4,
+          "speedup": 1.46,
+          "eficiencia": 0.24
+        },
+        {
+          "workers": 8,
+          "n": 5,
+          "meanMs": 93.43,
+          "medianMs": 89.06,
+          "p95Ms": 112.35,
+          "p99Ms": 112.35,
+          "minMs": 82.68,
+          "maxMs": 112.35,
+          "stdDevMs": 11.39,
+          "throughput": 1230.9,
+          "speedup": 1.1,
+          "eficiencia": 0.14
+        },
+        {
+          "workers": 12,
+          "n": 5,
+          "meanMs": 114.69,
+          "medianMs": 115.08,
+          "p95Ms": 126.62,
+          "p99Ms": 126.62,
+          "minMs": 100.96,
+          "maxMs": 126.62,
+          "stdDevMs": 9.82,
+          "throughput": 1002.7,
+          "speedup": 0.9,
+          "eficiencia": 0.07
+        }
+      ],
+      "identico": true
+    },
+    {
+      "fator": 10,
+      "produtos": 230,
+      "sequencial": {
+        "n": 5,
+        "meanMs": 430.99,
+        "medianMs": 424.61,
+        "p95Ms": 465.78,
+        "p99Ms": 465.78,
+        "minMs": 408.96,
+        "maxMs": 465.78,
+        "stdDevMs": 19.19,
+        "throughput": 533.7
+      },
+      "paralelo": [
+        {
+          "workers": 2,
+          "n": 5,
+          "meanMs": 250.97,
+          "medianMs": 250.39,
+          "p95Ms": 252.63,
+          "p99Ms": 252.63,
+          "minMs": 249.72,
+          "maxMs": 252.63,
+          "stdDevMs": 1.09,
+          "throughput": 916.4,
+          "speedup": 1.72,
+          "eficiencia": 0.86
+        },
+        {
+          "workers": 4,
+          "n": 5,
+          "meanMs": 198.47,
+          "medianMs": 201.42,
+          "p95Ms": 226.4,
+          "p99Ms": 226.4,
+          "minMs": 180.23,
+          "maxMs": 226.4,
+          "stdDevMs": 17.01,
+          "throughput": 1158.9,
+          "speedup": 2.17,
+          "eficiencia": 0.54
+        },
+        {
+          "workers": 6,
+          "n": 5,
+          "meanMs": 169.6,
+          "medianMs": 166.76,
+          "p95Ms": 187.67,
+          "p99Ms": 187.67,
+          "minMs": 154.3,
+          "maxMs": 187.67,
+          "stdDevMs": 11.41,
+          "throughput": 1356.1,
+          "speedup": 2.54,
+          "eficiencia": 0.42
+        },
+        {
+          "workers": 8,
+          "n": 5,
+          "meanMs": 200.76,
+          "medianMs": 182.79,
+          "p95Ms": 236.24,
+          "p99Ms": 236.24,
+          "minMs": 170.77,
+          "maxMs": 236.24,
+          "stdDevMs": 28.26,
+          "throughput": 1145.6,
+          "speedup": 2.15,
+          "eficiencia": 0.27
+        },
+        {
+          "workers": 12,
+          "n": 5,
+          "meanMs": 208.49,
+          "medianMs": 201.18,
+          "p95Ms": 254.28,
+          "p99Ms": 254.28,
+          "minMs": 174.95,
+          "maxMs": 254.28,
+          "stdDevMs": 29.57,
+          "throughput": 1103.2,
+          "speedup": 2.07,
+          "eficiencia": 0.17
+        }
+      ],
+      "identico": true
+    },
+    {
+      "fator": 20,
+      "produtos": 460,
+      "sequencial": {
+        "n": 5,
+        "meanMs": 1731.55,
+        "medianMs": 1728.6,
+        "p95Ms": 1811.92,
+        "p99Ms": 1811.92,
+        "minMs": 1657.44,
+        "maxMs": 1811.92,
+        "stdDevMs": 50.12,
+        "throughput": 265.7
+      },
+      "paralelo": [
+        {
+          "workers": 2,
+          "n": 5,
+          "meanMs": 1336.83,
+          "medianMs": 1513.25,
+          "p95Ms": 1709.84,
+          "p99Ms": 1709.84,
+          "minMs": 939.9,
+          "maxMs": 1709.84,
+          "stdDevMs": 330.09,
+          "throughput": 344.1,
+          "speedup": 1.3,
+          "eficiencia": 0.65
+        },
+        {
+          "workers": 4,
+          "n": 5,
+          "meanMs": 655.31,
+          "medianMs": 596.95,
+          "p95Ms": 879.32,
+          "p99Ms": 879.32,
+          "minMs": 574.66,
+          "maxMs": 879.32,
+          "stdDevMs": 114.45,
+          "throughput": 702,
+          "speedup": 2.64,
+          "eficiencia": 0.66
+        },
+        {
+          "workers": 6,
+          "n": 5,
+          "meanMs": 467.94,
+          "medianMs": 470.31,
+          "p95Ms": 485.34,
+          "p99Ms": 485.34,
+          "minMs": 432.17,
+          "maxMs": 485.34,
+          "stdDevMs": 19.17,
+          "throughput": 983,
+          "speedup": 3.7,
+          "eficiencia": 0.62
+        },
+        {
+          "workers": 8,
+          "n": 5,
+          "meanMs": 511.32,
+          "medianMs": 488.92,
+          "p95Ms": 601.7,
+          "p99Ms": 601.7,
+          "minMs": 468.38,
+          "maxMs": 601.7,
+          "stdDevMs": 47.47,
+          "throughput": 899.6,
+          "speedup": 3.39,
+          "eficiencia": 0.42
+        },
+        {
+          "workers": 12,
+          "n": 5,
+          "meanMs": 515.28,
+          "medianMs": 505.29,
+          "p95Ms": 541.88,
+          "p99Ms": 541.88,
+          "minMs": 500.56,
+          "maxMs": 541.88,
+          "stdDevMs": 16.49,
+          "throughput": 892.7,
+          "speedup": 3.36,
+          "eficiencia": 0.28
+        }
+      ],
+      "identico": true
+    },
+    {
+      "fator": 40,
+      "produtos": 920,
+      "sequencial": {
+        "n": 5,
+        "meanMs": 6924.52,
+        "medianMs": 6900.06,
+        "p95Ms": 7043.85,
+        "p99Ms": 7043.85,
+        "minMs": 6845.97,
+        "maxMs": 7043.85,
+        "stdDevMs": 77.52,
+        "throughput": 132.9
+      },
+      "paralelo": [
+        {
+          "workers": 2,
+          "n": 5,
+          "meanMs": 5912.26,
+          "medianMs": 5902.3,
+          "p95Ms": 5995.88,
+          "p99Ms": 5995.88,
+          "minMs": 5836.22,
+          "maxMs": 5995.88,
+          "stdDevMs": 69.52,
+          "throughput": 155.6,
+          "speedup": 1.17,
+          "eficiencia": 0.59
+        },
+        {
+          "workers": 4,
+          "n": 5,
+          "meanMs": 2801.62,
+          "medianMs": 2891.33,
+          "p95Ms": 2975.22,
+          "p99Ms": 2975.22,
+          "minMs": 2517.44,
+          "maxMs": 2975.22,
+          "stdDevMs": 163.78,
+          "throughput": 328.4,
+          "speedup": 2.47,
+          "eficiencia": 0.62
+        },
+        {
+          "workers": 6,
+          "n": 5,
+          "meanMs": 2092.64,
+          "medianMs": 2094.68,
+          "p95Ms": 2183.33,
+          "p99Ms": 2183.33,
+          "minMs": 1986.93,
+          "maxMs": 2183.33,
+          "stdDevMs": 62.93,
+          "throughput": 439.6,
+          "speedup": 3.31,
+          "eficiencia": 0.55
+        },
+        {
+          "workers": 8,
+          "n": 5,
+          "meanMs": 1675.59,
+          "medianMs": 1675.86,
+          "p95Ms": 1766.96,
+          "p99Ms": 1766.96,
+          "minMs": 1580.89,
+          "maxMs": 1766.96,
+          "stdDevMs": 58.97,
+          "throughput": 549.1,
+          "speedup": 4.13,
+          "eficiencia": 0.52
+        },
+        {
+          "workers": 12,
+          "n": 5,
+          "meanMs": 1644.25,
+          "medianMs": 1596.17,
+          "p95Ms": 1793.93,
+          "p99Ms": 1793.93,
+          "minMs": 1552.04,
+          "maxMs": 1793.93,
+          "stdDevMs": 91.07,
+          "throughput": 559.5,
+          "speedup": 4.21,
+          "eficiencia": 0.35
+        }
+      ],
+      "identico": true
+    }
+  ],
+  "destaque": {
+    "produtos": 920,
+    "linhas": [
+      {
+        "modo": "Sequencial (1 thread)",
+        "n": 5,
+        "meanMs": 6924.52,
+        "medianMs": 6900.06,
+        "p95Ms": 7043.85,
+        "p99Ms": 7043.85,
+        "minMs": 6845.97,
+        "maxMs": 7043.85,
+        "stdDevMs": 77.52,
+        "throughput": 132.9,
+        "speedup": 1
+      },
+      {
+        "modo": "Paralelo (4 workers)",
+        "workers": 4,
+        "n": 5,
+        "meanMs": 2801.62,
+        "medianMs": 2891.33,
+        "p95Ms": 2975.22,
+        "p99Ms": 2975.22,
+        "minMs": 2517.44,
+        "maxMs": 2975.22,
+        "stdDevMs": 163.78,
+        "throughput": 328.4,
+        "speedup": 2.47,
+        "eficiencia": 0.62
+      },
+      {
+        "modo": "Paralelo (12 workers) — melhor",
+        "workers": 12,
+        "n": 5,
+        "meanMs": 1644.25,
+        "medianMs": 1596.17,
+        "p95Ms": 1793.93,
+        "p99Ms": 1793.93,
+        "minMs": 1552.04,
+        "maxMs": 1793.93,
+        "stdDevMs": 91.07,
+        "throughput": 559.5,
+        "speedup": 4.21,
+        "eficiencia": 0.35
+      }
+    ]
+  }
+}

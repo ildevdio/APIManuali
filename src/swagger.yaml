@@ -994,6 +994,48 @@ paths:
         '400':
           description: IA não configurada ou entrada inválida
 
+  /api/recomendacoes/distribuido/health:
+    get:
+      summary: "[Parte 2] Health do Serviço de Recomendações, consultado pela API principal via HTTP"
+      description: A API principal chama GET /health no Serviço de Recomendações (processo separado, RECOMENDACAO_SERVICE_URL). Retorna 503 se o serviço estiver fora do ar.
+      responses:
+        '200':
+          description: Serviço respondeu; inclui latência do salto e PID do processo remoto
+        '503':
+          description: Serviço de recomendações indisponível (o resto da API continua funcionando)
+
+  /api/recomendacoes/distribuido/relatorio/sequencial:
+    post:
+      summary: "[Parte 2] Relatório de recomendações em lote — execução sequencial no serviço remoto"
+      description: A API principal lê os produtos ativos do banco e os envia ao Serviço de Recomendações, que calcula as recomendações de todos os produtos em uma única thread.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelatorioDistribuidoRequest'
+      responses:
+        '200':
+          description: Relatório gerado (resumo, duração do cálculo e fonte dos dados)
+        '503':
+          description: Serviço de recomendações indisponível
+
+  /api/recomendacoes/distribuido/relatorio/paralelo:
+    post:
+      summary: "[Parte 2] Relatório de recomendações em lote — execução paralela (worker_threads) no serviço remoto"
+      description: Igual ao sequencial, mas o serviço divide os produtos entre worker_threads. Abaixo do limiar (PARALELO_MIN_PRODUTOS) roda sequencial, salvo forcarParalelo=true. O campo modoExecutado informa o que foi feito.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelatorioDistribuidoRequest'
+      responses:
+        '200':
+          description: Relatório gerado (resumo, workers usados, modoExecutado, duração)
+        '503':
+          description: Serviço de recomendações indisponível
+
   /api/admin/metricas/vendas:
     get:
       summary: Indicadores de vendas
@@ -1098,6 +1140,32 @@ paths:
 
 components:
   schemas:
+    RelatorioDistribuidoRequest:
+      type: object
+      properties:
+        fonte:
+          type: string
+          enum: [banco, catalogo]
+          default: banco
+          description: banco = produtos ativos do PostgreSQL enviados pela API; catalogo = catálogo de artesanato do próprio serviço
+        fatorExpansao:
+          type: integer
+          default: 1
+          maximum: 50
+          description: Replica o catálogo N vezes para simular um marketplace maior
+        limitePorProduto:
+          type: integer
+          default: 4
+        workers:
+          type: integer
+          description: Número de worker_threads (padrão = núcleos disponíveis)
+        forcarParalelo:
+          type: boolean
+          default: false
+        incluirItens:
+          type: boolean
+          default: false
+          description: Inclui o relatório completo na resposta
     CreateUsuarioDto:
       type: object
       required:

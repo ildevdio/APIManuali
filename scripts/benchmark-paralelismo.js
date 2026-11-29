@@ -1,189 +1,175 @@
+// Benchmark do trecho paralelo (Parte 2 — FCCPD).
+//
+// O que mede: tempo de geração do relatório de recomendações em lote (ms) e
+// throughput (produtos/s), no modo sequencial (1 thread) e paralelo
+// (worker_threads), variando o TAMANHO DO CATÁLOGO e o NÚMERO DE WORKERS.
+// Como: performance.now() em volta da chamada, mesma entrada para todos os
+// modos, warmup descartado, N repetições por célula da matriz. Cada célula
+// (tamanho x workers) roda em um PROCESSO NODE NOVO: medir tudo no mesmo
+// processo contaminava as células (workers criados logo após o sequencial
+// ficavam ~1,8x mais lentos). Também confere que o relatório paralelo é
+// idêntico ao sequencial.
+//
+// Uso: npm run benchmark:paralelismo
+// Env opcionais: BENCH_FATORES="1,5,10,20,40" BENCH_WORKERS="2,4,6,8,12"
+//                BENCH_REPETICOES=5 BENCH_WARMUP=1 BENCH_LIMITE=4
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import os from 'os';
 import path from 'path';
 import { performance } from 'perf_hooks';
 import { fileURLToPath } from 'url';
 import { gerarRelatorioSequencial, gerarRelatorioParalelo } from '../src/distributed/shared/report-runner.js';
+import { carregarCatalogoPadrao, expandirCatalogo } from '../src/distributed/shared/catalogo.js';
+import { stats, ambiente } from './lib/estatistica.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_FILE = path.resolve(__dirname, '../src/data/produtos-ia.json');
+const OUT_DIR = path.resolve(__dirname, '../docs/benchmarks');
 
-function carregarCatalogo() {
-  return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-}
+const lista = (v, padrao) => (v ? v.split(',').map(Number).filter(Boolean) : padrao);
+const cpus = os.cpus().length;
+const FATORES = lista(process.env.BENCH_FATORES, [1, 5, 10, 20, 40]);
+const WORKERS = lista(process.env.BENCH_WORKERS, [2, 4, 6, 8, 12]).filter(w => w <= cpus);
+const REPETICOES = Number(process.env.BENCH_REPETICOES || 5);
+const WARMUP = Number(process.env.BENCH_WARMUP || 1);
+const LIMITE = Number(process.env.BENCH_LIMITE || 4);
 
-function expandirCatalogo(base, fator = 40) {
-  const out = [];
-  for (let i = 0; i < fator; i++) {
-    for (const p of base) {
-      out.push({
-        ...p,
-        id: `${p.id}-r${i + 1}`,
-        nome: `${p.nome} [lote ${i + 1}]`,
-        ativo: p.ativo !== false,
-      });
-    }
-  }
-  return out;
-}
-
-function stats(valores) {
-  const sorted = [...valores].sort((a, b) => a - b);
-  const sum = sorted.reduce((a, b) => a + b, 0);
-  const mean = sum / sorted.length;
-  const median = sorted.length % 2
-    ? sorted[(sorted.length - 1) / 2]
-    : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
-  const variance = sorted.reduce((acc, v) => acc + (v - mean) ** 2, 0) / sorted.length;
-  return {
-    runs: sorted.length,
-    meanMs: Number(mean.toFixed(2)),
-    medianMs: Number(median.toFixed(2)),
-    minMs: Number(sorted[0].toFixed(2)),
-    maxMs: Number(sorted[sorted.length - 1].toFixed(2)),
-    stdDevMs: Number(Math.sqrt(variance).toFixed(2)),
-  };
-}
-
-async function medir(fn, repeticoes) {
+async function medir(fn) {
+  for (let i = 0; i < WARMUP; i++) await fn();
   const tempos = [];
-  let ultimoResultado;
-  for (let i = 0; i < repeticoes; i++) {
-    const inicio = performance.now();
-    ultimoResultado = await fn();
-    tempos.push(performance.now() - inicio);
+  for (let i = 0; i < REPETICOES; i++) {
+    const t0 = performance.now();
+    await fn();
+    tempos.push(performance.now() - t0);
   }
-  return { tempos, ultimoResultado };
+  return stats(tempos);
 }
 
-function tabelaMarkdown(resultado) {
-  const { ambiente, configuracao, sequencial, paralelo, comparacao } = resultado;
-  const linhas = [];
-  linhas.push(`# Benchmark - Paralelismo (Parte 2)`);
-  linhas.push('');
-  linhas.push(`## Ambiente`);
-  linhas.push('');
-  linhas.push(`| Item | Valor |`);
-  linhas.push(`|---|---|`);
-  linhas.push(`| Data | ${ambiente.data} |`);
-  linhas.push(`| Node | ${ambiente.node} |`);
-  linhas.push(`| Plataforma | ${ambiente.plataforma} |`);
-  linhas.push(`| Arquitetura | ${ambiente.arquitetura} |`);
-  linhas.push(`| CPUs | ${ambiente.cpus} |`);
-  linhas.push(`| RAM total (GB) | ${ambiente.ramTotalGb} |`);
-  linhas.push('');
-  linhas.push(`## Configuração`);
-  linhas.push('');
-  linhas.push(`| Parâmetro | Valor |`);
-  linhas.push(`|---|---|`);
-  linhas.push(`| Produtos base | ${configuracao.produtosBase} |`);
-  linhas.push(`| Fator de expansão | ${configuracao.fatorExpansao} |`);
-  linhas.push(`| Produtos no benchmark | ${configuracao.produtosTotal} |`);
-  linhas.push(`| Limite por produto | ${configuracao.limitePorProduto} |`);
-  linhas.push(`| Repetições medidas | ${configuracao.repeticoes} |`);
-  linhas.push(`| Warmup | ${configuracao.warmup} |`);
-  linhas.push(`| Workers (paralelo) | ${configuracao.workers} |`);
-  linhas.push('');
-  linhas.push(`## Resultados`);
-  linhas.push('');
-  linhas.push(`| Modo | Média (ms) | Mediana (ms) | Mín (ms) | Máx (ms) | Desvio padrão (ms) | Throughput (prod/s) |`);
-  linhas.push(`|---|---:|---:|---:|---:|---:|---:|`);
-  linhas.push(`| Sequencial | ${sequencial.meanMs} | ${sequencial.medianMs} | ${sequencial.minMs} | ${sequencial.maxMs} | ${sequencial.stdDevMs} | ${sequencial.throughputProdutosPorSegundo} |`);
-  linhas.push(`| Paralelo (${configuracao.workers} workers) | ${paralelo.meanMs} | ${paralelo.medianMs} | ${paralelo.minMs} | ${paralelo.maxMs} | ${paralelo.stdDevMs} | ${paralelo.throughputProdutosPorSegundo} |`);
-  linhas.push('');
-  linhas.push(`## Comparação`);
-  linhas.push('');
-  linhas.push(`| Métrica | Valor |`);
-  linhas.push(`|---|---:|`);
-  linhas.push(`| Speedup (seq/par) | ${comparacao.speedup}x |`);
-  linhas.push(`| Redução de latência média | ${comparacao.reducaoLatenciaPercentual}% |`);
-  linhas.push(`| Ganho de throughput | ${comparacao.ganhoThroughputPercentual}% |`);
-  linhas.push('');
-  linhas.push(`## Observações`);
-  linhas.push('');
-  linhas.push(`- O que foi medido: latência por execução do relatório de recomendações em lote e throughput (produtos processados/segundo).`);
-  linhas.push(`- Como foi medido: script Node.js (\`scripts/benchmark-paralelismo.js\`), usando \`performance.now()\`, com warmup e repetições. O modo sequencial processa produtos em loop único; o paralelo distribui chunks em \`worker_threads\`.`);
-  linhas.push(`- Mesma entrada para ambos os modos: catálogo mockado expandido deterministicamente para ${configuracao.produtosTotal} produtos.`);
-  linhas.push(`- A corretude foi verificada comparando total de itens gerados: sequencial=${sequencial.totalItens}, paralelo=${paralelo.totalItens}.`);
-  return linhas.join('\n');
+function md(res) {
+  const { ambiente: a, configuracao: c, matriz, destaque } = res;
+  const l = [];
+  l.push('# Benchmark — paralelismo do relatório de recomendações');
+  l.push('');
+  l.push(`Gerado por \`npm run benchmark:paralelismo\` em ${a.data}.`);
+  l.push('');
+  l.push('## Ambiente e configuração');
+  l.push('');
+  l.push('| Item | Valor |');
+  l.push('|---|---|');
+  l.push(`| CPU | ${a.cpu} (${a.cpusLogicas} threads lógicas) |`);
+  l.push(`| RAM | ${a.ramTotalGb} GB |`);
+  l.push(`| SO / Node | ${a.plataforma} / ${a.node} |`);
+  l.push(`| Catálogo base | ${c.produtosBase} produtos de artesanato (src/data/catalogo-artesanato.json), replicado pelos fatores ${c.fatores.join(', ')} |`);
+  l.push(`| Workers testados | ${c.workers.join(', ')} |`);
+  l.push(`| Repetições por célula | ${c.repeticoes} medidas + ${c.warmup} de aquecimento (descartada); cada célula em processo Node novo |`);
+  l.push(`| Recomendações por produto | ${c.limitePorProduto} |`);
+  l.push('');
+  l.push(`## Destaque (${destaque.produtos} produtos)`);
+  l.push('');
+  l.push('| Modo | Média (ms) | Mediana (ms) | p95 (ms) | Desvio (ms) | Throughput (prod/s) | Speedup |');
+  l.push('|---|---:|---:|---:|---:|---:|---:|');
+  for (const linha of destaque.linhas) {
+    l.push(`| ${linha.modo} | ${linha.meanMs} | ${linha.medianMs} | ${linha.p95Ms} | ${linha.stdDevMs} | ${linha.throughput} | ${linha.speedup}x |`);
+  }
+  l.push('');
+  l.push('## Matriz completa — speedup (tempo sequencial ÷ tempo paralelo)');
+  l.push('');
+  l.push(`| Produtos | Sequencial (ms) | ${c.workers.map(w => `${w} workers`).join(' | ')} | Resultado idêntico |`);
+  l.push(`|---:|---:|${c.workers.map(() => '---:').join('|')}|:---:|`);
+  for (const m of matriz) {
+    const cel = c.workers.map(w => {
+      const p = m.paralelo.find(x => x.workers === w);
+      return `${p.speedup}x <sub>(${p.meanMs} ms)</sub>`;
+    });
+    l.push(`| ${m.produtos} | ${m.sequencial.meanMs} | ${cel.join(' | ')} | ${m.identico ? 'sim' : '**NÃO**'} |`);
+  }
+  l.push('');
+  l.push('Speedup < 1 significa que o paralelo foi **mais lento** que o sequencial.');
+  l.push('');
+  return l.join('\n');
+}
+
+// Mede uma célula isolada (chamado pelo processo orquestrador).
+async function medirCelula(fator, workers) {
+  const produtos = expandirCatalogo(carregarCatalogoPadrao(), fator);
+  const r = workers === 1
+    ? await medir(() => gerarRelatorioSequencial(produtos, LIMITE))
+    : await medir(() => gerarRelatorioParalelo(produtos, LIMITE, workers));
+  process.stdout.write(JSON.stringify(r));
+}
+
+function celula(fator, workers) {
+  const out = execFileSync(process.execPath, [__filename, '--celula', String(fator), String(workers)], { encoding: 'utf8', maxBuffer: 1 << 20 });
+  return JSON.parse(out);
 }
 
 async function main() {
-  const repeticoes = Number(process.env.BENCH_REPETICOES || 7);
-  const warmup = Number(process.env.BENCH_WARMUP || 2);
-  const fatorExpansao = Number(process.env.BENCH_FATOR || 40);
-  const limitePorProduto = Number(process.env.BENCH_LIMITE || 4);
-  const workers = Number(process.env.BENCH_WORKERS || Math.max(1, Math.min(os.cpus().length, 4)));
+  const base = carregarCatalogoPadrao();
+  const matriz = [];
 
-  const base = carregarCatalogo();
-  const produtos = expandirCatalogo(base, fatorExpansao);
+  for (const fator of FATORES) {
+    const produtos = expandirCatalogo(base, fator);
+    const ativos = produtos.filter(p => p.ativo !== false).length;
+    process.stdout.write(`
+${ativos} produtos: sequencial...`);
+    const seq = celula(fator, 1);
+    const linha = { fator, produtos: ativos, sequencial: { ...seq, throughput: Number((ativos / (seq.meanMs / 1000)).toFixed(1)) }, paralelo: [], identico: true };
 
-  for (let i = 0; i < warmup; i++) {
-    gerarRelatorioSequencial(produtos, limitePorProduto);
-    await gerarRelatorioParalelo(produtos, limitePorProduto, workers);
+    // Corretude: relatório paralelo deve ser idêntico ao sequencial (fora da medição).
+    const seqItens = JSON.stringify(gerarRelatorioSequencial(produtos, LIMITE).itens);
+    for (const w of WORKERS) {
+      if (JSON.stringify((await gerarRelatorioParalelo(produtos, LIMITE, w)).itens) !== seqItens) linha.identico = false;
+    }
+
+    for (const w of WORKERS) {
+      process.stdout.write(` ${w}w...`);
+      const par = celula(fator, w);
+      linha.paralelo.push({
+        workers: w,
+        ...par,
+        throughput: Number((ativos / (par.meanMs / 1000)).toFixed(1)),
+        speedup: Number((seq.meanMs / par.meanMs).toFixed(2)),
+        eficiencia: Number((seq.meanMs / par.meanMs / w).toFixed(2)),
+      });
+    }
+    matriz.push(linha);
   }
 
-  const seq = await medir(() => gerarRelatorioSequencial(produtos, limitePorProduto), repeticoes);
-  const par = await medir(() => gerarRelatorioParalelo(produtos, limitePorProduto, workers), repeticoes);
-
-  const seqStats = stats(seq.tempos);
-  const parStats = stats(par.tempos);
-
-  const throughputSeq = Number((produtos.length / (seqStats.meanMs / 1000)).toFixed(2));
-  const throughputPar = Number((produtos.length / (parStats.meanMs / 1000)).toFixed(2));
-  const speedup = Number((seqStats.meanMs / parStats.meanMs).toFixed(2));
-  const reducaoLatencia = Number((((seqStats.meanMs - parStats.meanMs) / seqStats.meanMs) * 100).toFixed(2));
-  const ganhoThroughput = Number((((throughputPar - throughputSeq) / throughputSeq) * 100).toFixed(2));
-
-  const resultado = {
-    ambiente: {
-      data: new Date().toISOString(),
-      node: process.version,
-      plataforma: `${process.platform} ${os.release()}`,
-      arquitetura: process.arch,
-      cpus: os.cpus().length,
-      ramTotalGb: Number((os.totalmem() / 1024 / 1024 / 1024).toFixed(2)),
-    },
-    configuracao: {
-      produtosBase: base.length,
-      fatorExpansao,
-      produtosTotal: produtos.length,
-      limitePorProduto,
-      repeticoes,
-      warmup,
-      workers,
-    },
-    sequencial: {
-      ...seqStats,
-      throughputProdutosPorSegundo: throughputSeq,
-      totalItens: seq.ultimoResultado.itens.length,
-    },
-    paralelo: {
-      ...parStats,
-      throughputProdutosPorSegundo: throughputPar,
-      totalItens: par.ultimoResultado.itens.length,
-    },
-    comparacao: {
-      speedup,
-      reducaoLatenciaPercentual: reducaoLatencia,
-      ganhoThroughputPercentual: ganhoThroughput,
-    },
+  const maior = matriz[matriz.length - 1];
+  const melhor = maior.paralelo.reduce((a, b) => (b.speedup > a.speedup ? b : a));
+  const destaqueWorkers = [...new Set([4, melhor.workers])].filter(w => maior.paralelo.some(p => p.workers === w));
+  const destaque = {
+    produtos: maior.produtos,
+    linhas: [
+      { modo: 'Sequencial (1 thread)', ...maior.sequencial, speedup: 1 },
+      ...destaqueWorkers.map(w => {
+        const p = maior.paralelo.find(x => x.workers === w);
+        return { modo: `Paralelo (${w} workers)${w === melhor.workers ? ' — melhor' : ''}`, ...p };
+      }),
+    ],
   };
 
-  const md = tabelaMarkdown(resultado);
-  const outDir = path.resolve(__dirname, 'benchmarks');
-  fs.mkdirSync(outDir, { recursive: true });
-  const jsonPath = path.join(outDir, 'resultado-paralelismo.json');
-  const mdPath = path.join(outDir, 'resultado-paralelismo.md');
-  fs.writeFileSync(jsonPath, JSON.stringify(resultado, null, 2));
-  fs.writeFileSync(mdPath, md);
+  const resultado = {
+    ambiente: await ambiente(),
+    configuracao: { produtosBase: base.length, fatores: FATORES, workers: WORKERS, repeticoes: REPETICOES, warmup: WARMUP, limitePorProduto: LIMITE },
+    matriz,
+    destaque,
+  };
 
-  console.log(md);
-  console.log(`\nArquivos gerados:\n- ${jsonPath}\n- ${mdPath}`);
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.writeFileSync(path.join(OUT_DIR, 'resultado-paralelismo.json'), JSON.stringify(resultado, null, 2));
+  const texto = md(resultado);
+  fs.writeFileSync(path.join(OUT_DIR, 'resultado-paralelismo.md'), texto);
+  console.log('\n\n' + texto);
+  console.log('Arquivos: docs/benchmarks/resultado-paralelismo.{json,md}');
 }
 
-main().catch(err => {
+const idx = process.argv.indexOf('--celula');
+const execucao = idx > 0
+  ? medirCelula(Number(process.argv[idx + 1]), Number(process.argv[idx + 2]))
+  : main();
+execucao.catch(err => {
   console.error(err);
   process.exit(1);
 });
