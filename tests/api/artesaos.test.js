@@ -232,6 +232,44 @@ describe('Artesãos — TC05 e TC09', () => {
     expect((await api.get(`/api/artesaos/${vitima.body.id}`)).status).toBe(200);
   });
 
+  it('DEF06: artesão edita o próprio perfil com o JWT do /api/v1 (fluxo do front)', async () => {
+    const { username, email } = dadosUnicos('artesaojwt');
+    const cadastro = await api.post('/api/v1/auth/register/artesao').send({
+      nomeCompleto: username,
+      enderecoEmail: email,
+      senhaAcesso: 'senha123',
+      documentoCpfCnpj: cpfUnico()
+    });
+    expect(cadastro.status).toBe(201);
+    const id = cadastro.body.identificadorArtesao;
+    const jwt = { Authorization: `Bearer ${cadastro.body.tokenAcessoJwt}` };
+    const corpo = { username, email, cep: CEP_VALIDO, cpf: cadastro.body.documentoCpfCnpj, bio: 'Editado via JWT' };
+
+    const proprio = await api.put(`/api/artesaos/${id}`).set(jwt).send(corpo);
+    expect(proprio.status).toBe(200);
+    expect(proprio.body.bio).toBe('Editado via JWT');
+
+    const outro = await criarArtesao();
+    const alheio = await api.put(`/api/artesaos/${outro.body.id}`).set(jwt)
+      .send({ username: outro.body.username, email: outro.body.email, cep: CEP_VALIDO, cpf: outro.body.cpf });
+    expect(alheio.status).toBe(403);
+
+    const tokenInvalido = await api.put(`/api/artesaos/${id}`).set('Authorization', 'Bearer nao-e-um-token').send(corpo);
+    expect(tokenInvalido.status).toBe(401);
+  });
+
+  it('DEF05: excluir artesão com produtos retorna 409 e mantém o artesão', async () => {
+    const artesao = await criarArtesao();
+    await criarProduto({ artesaoId: artesao.body.id });
+    const dono = { Authorization: `Bearer ${await tokenArtesao(artesao.body.username)}` };
+
+    const res = await api.delete(`/api/artesaos/${artesao.body.id}`).set(dono);
+
+    expect(res.status).toBe(409);
+    expect(res.body.erro).toMatch(/produtos/);
+    expect((await api.get(`/api/artesaos/${artesao.body.id}`)).status).toBe(200);
+  });
+
   it('DEF05: artesão é gravado no banco e produto com artesaoId fica vinculado a ele', async () => {
     const artesao = await criarArtesao();
 
