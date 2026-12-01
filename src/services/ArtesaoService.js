@@ -1,10 +1,65 @@
 import bcrypt from 'bcryptjs';
-import Artesao from '../models/Artesao.js';
+import { prisma } from '../db.js';
 import { createSerialQueue } from '../utils/serialQueue.js';
 import { NotFoundError, ConflictError, BadRequestError } from '../utils/errors.js';
 
+// DEF05: artesão persistido no PostgreSQL (tabelas users + artesao), o mesmo
+// banco dos produtos. Antes ficava só em memória e o produto acabava vinculado
+// ao "artesao-padrao".
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const ARTESAO_SELECT = {
+  id: true,
+  cpf: true,
+  bio: true,
+  experiencia: true,
+  telefone: true,
+  tecnica: true,
+  municipio: true,
+  statusCuradoria: true,
+  user: { select: { username: true, email: true, cep: true, password: true } }
+};
+
+function texto(valor) {
+  return valor && String(valor).trim() ? String(valor).trim() : null;
+}
+
+function igualSemCaixa(valor) {
+  return { equals: valor, mode: 'insensitive' };
+}
+
+// DTO completo: só para o próprio artesão (respostas de POST/PUT e /auth/me).
+function paraDto(a) {
+  return {
+    id: a.id,
+    username: a.user.username,
+    email: a.user.email,
+    cep: a.user.cep,
+    cpf: a.cpf,
+    bio: a.bio || '',
+    experiencia: a.experiencia || '',
+    telefone: a.telefone || '',
+    tecnica: a.tecnica || '',
+    municipio: a.municipio || '',
+    statusCuradoria: a.statusCuradoria
+  };
+}
+
+// DEF06: perfil público — sem CPF, e-mail, CEP, telefone ou senha.
+export function paraPerfilPublico(dto) {
+  return {
+    id: dto.id,
+    username: dto.username,
+    bio: dto.bio || '',
+    experiencia: dto.experiencia || '',
+    tecnica: dto.tecnica || '',
+    municipio: dto.municipio || '',
+    statusCuradoria: dto.statusCuradoria
+  };
+}
+
 class ArtesaoService {
-  #artesaos = new Map();
   #filaOperacoes = createSerialQueue();
 
   async #hashPassword(password) {
@@ -16,27 +71,48 @@ class ArtesaoService {
   }
 
   #validarTexto(valor, campo) {
-    if (!valor || !valor.trim()) {
+    if (!valor || !String(valor).trim()) {
       throw new BadRequestError(`${campo} não pode estar vazio.`);
     }
   }
 
-  #garantirUnicidade(username, email, cpf, ignorarId = null) {
-    for (const [, artesao] of this.#artesaos) {
-      if (artesao.id === ignorarId) continue;
+  // Checagem explícita para mensagens claras; as constraints @unique do banco
+  // (email, cpf) continuam sendo a última barreira contra corrida.
+  async #garantirUnicidade(username, email, cpf, ignorarId = null) {
+    const outro = ignorarId ? { NOT: { id: ignorarId } } : {};
 
-      if (artesao.username.toLowerCase() === username.toLowerCase()) {
-        throw new ConflictError(`O username '${username}' já está em uso.`);
-      }
+    const usernameEmUso = await prisma.artesao.findFirst({
+      where: { ...outro, user: { username: igualSemCaixa(username) } },
+      select: { id: true }
+    });
+    if (usernameEmUso) throw new ConflictError(`O username '${username}' já está em uso.`);
 
-      if (artesao.email.toLowerCase() === email.toLowerCase()) {
-        throw new ConflictError(`O e-mail '${email}' já está em uso.`);
-      }
+    const emailEmUso = await prisma.user.findFirst({
+      where: { ...outro, email: igualSemCaixa(email) },
+      select: { id: true }
+    });
+    if (emailEmUso) throw new ConflictError(`O e-mail '${email}' já está em uso.`);
 
-      if (artesao.cpf === cpf) {
-        throw new ConflictError('Este CPF já está cadastrado.');
-      }
+    const cpfEmUso = await prisma.artesao.findFirst({ where: { ...outro, cpf }, select: { id: true } });
+    if (cpfEmUso) throw new ConflictError('Este CPF já está cadastrado.');
+  }
+
+  #traduzirErroPrisma(error) {
+    if (error?.code === 'P2002') {
+      const alvo = String(error.meta?.target ?? '');
+      if (alvo.includes('cpf')) return new ConflictError('Este CPF já está cadastrado.');
+      if (alvo.includes('email')) return new ConflictError('O e-mail já está em uso.');
+      return new ConflictError('Registro duplicado.');
     }
+    if (error?.code === 'P2003') {
+      return new ConflictError('O artesão possui produtos ou pedidos vinculados e não pode ser excluído.');
+    }
+    return error;
+  }
+
+  async #buscarRegistro(id) {
+    if (!UUID.test(String(id))) return null;
+    return prisma.artesao.findUnique({ where: { id }, select: ARTESAO_SELECT });
   }
 
   async criar(dto) {
@@ -46,64 +122,83 @@ class ArtesaoService {
     this.#validarTexto(dto.cep, 'CEP');
     this.#validarTexto(dto.cpf, 'CPF');
 
+    const username = dto.username.trim();
+    const email = dto.email.trim();
     const cpf = this.#normalizarCpf(dto.cpf);
     const senhaHash = await this.#hashPassword(dto.password);
 
     return this.#filaOperacoes.enqueue(async () => {
-      this.#garantirUnicidade(dto.username.trim(), dto.email.trim(), cpf);
-
-      const artesao = new Artesao(
-        dto.username.trim(),
-        senhaHash,
-        dto.email.trim(),
-        dto.cep,
-        cpf,
-        dto.bio,
-        dto.experiencia,
-        dto.telefone
-      );
-
-      this.#artesaos.set(artesao.id, artesao);
-
-      return artesao.toGetDto();
+      await this.#garantirUnicidade(username, email, cpf);
+      try {
+        // User + Artesao no mesmo create aninhado: uma única transação.
+        const user = await prisma.user.create({
+          data: {
+            username,
+            password: senhaHash,
+            email,
+            cep: dto.cep,
+            artesao: {
+              create: {
+                cpf,
+                bio: texto(dto.bio),
+                experiencia: texto(dto.experiencia),
+                telefone: texto(dto.telefone)
+              }
+            }
+          },
+          select: { artesao: { select: ARTESAO_SELECT } }
+        });
+        return paraDto(user.artesao);
+      } catch (error) {
+        throw this.#traduzirErroPrisma(error);
+      }
     });
   }
 
-  listar() {
-    return Array.from(this.#artesaos.values())
-      .map(a => a.toGetDto());
+  async listar() {
+    const artesaos = await prisma.artesao.findMany({ select: ARTESAO_SELECT, orderBy: { id: 'asc' } });
+    return artesaos.map(paraDto);
   }
 
-  buscarPorId(id) {
-    const artesao = this.#artesaos.get(id);
+  async buscarPorId(id) {
+    const artesao = await this.#buscarRegistro(id);
     if (!artesao) {
       throw new NotFoundError(`Artesão com Id ${id} não foi encontrado.`);
     }
-    return artesao.toGetDto();
+    return paraDto(artesao);
   }
 
-  buscarPorUsername(username) {
-    const artesao = Array.from(this.#artesaos.values()).find(
-      a => a.username.toLowerCase() === username.toLowerCase()
-    );
+  async buscarPorUsername(username) {
+    const artesao = await prisma.artesao.findFirst({
+      where: { user: { username: igualSemCaixa(String(username).trim()) } },
+      select: ARTESAO_SELECT
+    });
     if (!artesao) {
       throw new NotFoundError(`Artesão '${username}' não foi encontrado.`);
     }
-    return artesao.toGetDto();
+    return paraDto(artesao);
+  }
+
+  async buscarPorEmail(email) {
+    const artesao = await prisma.artesao.findFirst({
+      where: { user: { email: igualSemCaixa(String(email).trim()) } },
+      select: ARTESAO_SELECT
+    });
+    return artesao ? paraDto(artesao) : null;
   }
 
   async autenticar(username, senha) {
-    const artesao = Array.from(this.#artesaos.values()).find(
-      a => a.username.toLowerCase() === username.toLowerCase()
-    );
-    if (!artesao) return null;
-    const valida = await bcrypt.compare(senha, artesao.password);
-    return valida ? artesao.toGetDto() : null;
+    const artesao = await prisma.artesao.findFirst({
+      where: { user: { username: igualSemCaixa(String(username).trim()) } },
+      select: ARTESAO_SELECT
+    });
+    if (!artesao || !senha) return null;
+    const valida = await bcrypt.compare(senha, artesao.user.password);
+    return valida ? paraDto(artesao) : null;
   }
 
   async atualizar(id, dto) {
-    const artesao = this.#artesaos.get(id);
-    if (!artesao) {
+    if (!(await this.#buscarRegistro(id))) {
       throw new NotFoundError(`Artesão com Id ${id} não foi encontrado.`);
     }
 
@@ -112,36 +207,49 @@ class ArtesaoService {
     this.#validarTexto(dto.cep, 'CEP');
     this.#validarTexto(dto.cpf, 'CPF');
 
+    const username = dto.username.trim();
+    const email = dto.email.trim();
     const cpf = this.#normalizarCpf(dto.cpf);
-
-    let novoHash = null;
-    if (dto.password && dto.password.trim()) {
-      novoHash = await this.#hashPassword(dto.password);
-    }
+    const novoHash = dto.password && dto.password.trim() ? await this.#hashPassword(dto.password) : null;
 
     return this.#filaOperacoes.enqueue(async () => {
-      this.#garantirUnicidade(dto.username.trim(), dto.email.trim(), cpf, id);
-
-      artesao.username = dto.username.trim();
-      artesao.email = dto.email.trim();
-      artesao.cep = dto.cep;
-      artesao.cpf = cpf;
-      artesao.bio = dto.bio;
-      artesao.experiencia = dto.experiencia;
-      artesao.telefone = dto.telefone;
-
-      if (novoHash) {
-        artesao.password = novoHash;
+      await this.#garantirUnicidade(username, email, cpf, id);
+      try {
+        const artesao = await prisma.artesao.update({
+          where: { id },
+          data: {
+            cpf,
+            bio: texto(dto.bio),
+            experiencia: texto(dto.experiencia),
+            telefone: texto(dto.telefone),
+            user: {
+              update: {
+                username,
+                email,
+                cep: dto.cep,
+                ...(novoHash ? { password: novoHash } : {})
+              }
+            }
+          },
+          select: ARTESAO_SELECT
+        });
+        return paraDto(artesao);
+      } catch (error) {
+        throw this.#traduzirErroPrisma(error);
       }
-
-      return artesao.toGetDto();
     });
   }
 
   deletar(id) {
-    return this.#filaOperacoes.enqueue(() => {
-      if (!this.#artesaos.delete(id)) {
+    return this.#filaOperacoes.enqueue(async () => {
+      if (!(await this.#buscarRegistro(id))) {
         throw new NotFoundError(`Artesão com Id ${id} não foi encontrado.`);
+      }
+      try {
+        // Apagar o User remove o Artesao em cascata.
+        await prisma.user.delete({ where: { id } });
+      } catch (error) {
+        throw this.#traduzirErroPrisma(error);
       }
     });
   }

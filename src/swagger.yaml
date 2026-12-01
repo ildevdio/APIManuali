@@ -341,16 +341,16 @@ paths:
 
   /api/artesaos:
     get:
-      summary: Lista todos os artesãos
+      summary: Lista os perfis públicos dos artesãos
       responses:
         '200':
-          description: Lista de artesãos
+          description: Lista de perfis públicos (sem CPF, e-mail, CEP ou telefone)
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/GetArtesaoDto'
+                  $ref: '#/components/schemas/PerfilPublicoArtesaoDto'
     post:
       summary: Cria um novo artesão
       requestBody:
@@ -382,11 +382,11 @@ paths:
             type: string
       responses:
         '200':
-          description: Artesão encontrado
+          description: Perfil público do artesão
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GetArtesaoDto'
+                $ref: '#/components/schemas/PerfilPublicoArtesaoDto'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -402,15 +402,17 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Artesão encontrado
+          description: Perfil público do artesão
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GetArtesaoDto'
+                $ref: '#/components/schemas/PerfilPublicoArtesaoDto'
         '404':
           $ref: '#/components/responses/NotFound'
     put:
-      summary: Atualiza um artesão
+      summary: Atualiza um artesão (só o próprio artesão ou um administrador)
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -433,12 +435,18 @@ paths:
                 $ref: '#/components/schemas/GetArtesaoDto'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Token ausente ou inválido
+        '403':
+          description: Token não pertence ao próprio artesão nem a um administrador
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
     delete:
-      summary: Deleta um artesão
+      summary: Deleta um artesão (só o próprio artesão ou um administrador)
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -449,6 +457,12 @@ paths:
       responses:
         '204':
           description: Artesão deletado
+        '401':
+          description: Token ausente ou inválido
+        '403':
+          description: Token não pertence ao próprio artesão nem a um administrador
+        '409':
+          description: Artesão possui produtos vinculados
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -1139,6 +1153,11 @@ paths:
                     type: integer
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token de /api/auth/login ou JWT de /api/v1/auth/*
   schemas:
     RelatorioDistribuidoRequest:
       type: object
@@ -1394,6 +1413,7 @@ components:
           nullable: true
 
     GetArtesaoDto:
+      description: Dados completos — devolvidos só ao próprio artesão (POST/PUT).
       type: object
       properties:
         id:
@@ -1405,6 +1425,42 @@ components:
           type: string
         cep:
           type: string
+        cpf:
+          type: string
+        bio:
+          type: string
+        experiencia:
+          type: string
+        telefone:
+          type: string
+        tecnica:
+          type: string
+        municipio:
+          type: string
+        statusCuradoria:
+          type: string
+          enum: [pendente, aprovado, reprovado]
+
+    PerfilPublicoArtesaoDto:
+      description: Perfil público do artesão — sem CPF, e-mail, CEP, telefone ou senha.
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        bio:
+          type: string
+        experiencia:
+          type: string
+        tecnica:
+          type: string
+        municipio:
+          type: string
+        statusCuradoria:
+          type: string
+          enum: [pendente, aprovado, reprovado]
 
     CreateAdmDto:
       type: object

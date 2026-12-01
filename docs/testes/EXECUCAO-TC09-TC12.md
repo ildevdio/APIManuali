@@ -16,10 +16,12 @@ foi feita lendo o registro direto no banco via Prisma.
 
 ## Resumo
 
-| Caso | Título | HUs | Resultado |
-|------|--------|-----|-----------|
-| TC09 | Detalhes do produto e perfil do artesão | HU10, HU11 | ❌ **Reprovado** |
-| TC12 | Checkout com sucesso e consistência do pedido | HU13 | ✅ **Aprovado** (com ressalvas) |
+| Caso | Título | HUs | 1ª execução | Reexecução (após correção) |
+|------|--------|-----|-------------|----------------------------|
+| TC09 | Detalhes do produto e perfil do artesão | HU10, HU11 | ❌ **Reprovado** (DEF05, DEF06) | ✅ **Aprovado** |
+| TC12 | Checkout com sucesso e consistência do pedido | HU13 | ✅ **Aprovado** (com ressalvas) | — (não reexecutado; DEF07/DEF08 seguem abertos) |
+
+A reexecução do TC09 está registrada no fim deste documento.
 
 Saída do Vitest: `10 testes — 6 passed | 4 expected fail`. Os 4 *expected fail*
 são os defeitos abaixo (DEF05–DEF08), marcados com `it.fails` para o pipeline
@@ -121,12 +123,12 @@ estão no resultado esperado, mas afetam o fluxo e foram abertas como defeito.
 
 ## Defeitos abertos nesta execução
 
-| ID | Caso | Severidade sugerida | Descrição | Teste (`it.fails`) |
-|----|------|---------------------|-----------|--------------------|
-| DEF05 | TC09 | Alta | Produto cadastrado por artesão é vinculado ao `artesao-padrao` (artesão só existe em memória) | `TC09 passo 3 / DEF05` |
-| DEF06 | TC09 | Alta (privacidade/LGPD) | `GET /api/artesaos/:id` expõe CPF, e-mail, CEP e telefone sem autenticação | `TC09 passo 3 / DEF06` |
-| DEF07 | TC12 | Média | Checkout descarta CEP e endereço informados | `TC12 passo 2 / DEF07` |
-| DEF08 | TC12 | Média | Checkout aceito sem consumidor autenticado | `TC12 / DEF08` |
+| ID | Caso | Severidade sugerida | Descrição | Teste | Situação |
+|----|------|---------------------|-----------|-------|----------|
+| DEF05 | TC09 | Alta | Produto cadastrado por artesão é vinculado ao `artesao-padrao` (artesão só existe em memória) | `TC09 passo 3 / DEF05` | ✅ Corrigido (01/12/2026) |
+| DEF06 | TC09 | Alta (privacidade/LGPD) | `GET /api/artesaos/:id` expõe CPF, e-mail, CEP e telefone sem autenticação | `TC09 passo 3 / DEF06` | ✅ Corrigido (01/12/2026) |
+| DEF07 | TC12 | Média | Checkout descarta CEP e endereço informados | `TC12 passo 2 / DEF07` (`it.fails`) | Aberto |
+| DEF08 | TC12 | Média | Checkout aceito sem consumidor autenticado | `TC12 / DEF08` (`it.fails`) | Aberto |
 
 Quando um defeito for corrigido, o `it.fails` correspondente vai falhar de
 propósito; troque por `it` para virar teste de regressão.
@@ -138,3 +140,54 @@ A suíte completa (`npx vitest run`) já tinha **17 falhas antes deste trabalho*
 `auth`, `admin` e `validator`. A causa principal é que o helper `cpfUnico()`
 gera CPFs sem dígitos verificadores válidos, e o validador passou a conferir os
 dígitos. Por isso, o arquivo de TC09/TC12 gera o próprio CPF válido.
+
+---
+
+## Reexecução do TC09 após correção do DEF05 e DEF06
+
+| Item | Valor |
+|------|-------|
+| Data | 01/12/2026 |
+| Ambiente | O mesmo da 1ª execução |
+| Massa | A mesma (artesão via `/api/v1/auth/register/artesao`, produto via `/api/v1/produtos` com o token dele) |
+
+| Passo | Obtido na reexecução | Status |
+|-------|----------------------|--------|
+| 1 | Produto listado na vitrine; detalhe 200 | ✅ |
+| 2 | Todos os campos iguais ao registro no banco | ✅ |
+| 3a | `product.artesao_id` = id do artesão que cadastrou; detalhe mostra o nome do ateliê dele | ✅ |
+| 3b | `GET /api/artesaos/:id` (id vindo do produto) responde 200 com `id`, `username`, `bio`, `experiencia`, `tecnica`, `municipio`, `statusCuradoria`, sem CPF, e-mail, CEP, telefone ou senha | ✅ |
+
+**Resultado: APROVADO.** Saída do Vitest para o arquivo:
+`10 testes — 8 passed | 2 expected fail` (os 2 são DEF07 e DEF08, do TC12).
+
+### O que foi corrigido
+
+- **DEF05:** o `ArtesaoService` passou a gravar e ler o artesão no PostgreSQL
+  (tabelas `users` + `artesao`, criadas juntas numa transação). O
+  `ProductService` não troca mais o artesão em silêncio: um `artesaoId`
+  inexistente agora retorna **404**, e o `artesao-padrao` só é usado quando
+  nenhum id é enviado. No `PUT` de produto sem `artesaoId`, o produto mantém o
+  artesão atual (antes voltava para o padrão).
+- **DEF06:** `GET /api/artesaos`, `/search` e `/:id`, e
+  `/api/admin/metricas/artesaos`, devolvem só o perfil público.
+  `PUT`/`DELETE /api/artesaos/:id` passaram a exigir o token do próprio artesão
+  ou de um administrador (aceita o token de `/api/auth/login` e o JWT de
+  `/api/v1`). O artesão continua vendo os próprios dados completos em
+  `/api/v1/auth/me` e nas respostas de `POST`/`PUT`.
+
+### Observações da reexecução
+
+- **Mudança de contrato:** quem consumia CPF, e-mail ou CEP pelo `GET`
+  público de artesão deixa de receber esses campos. Quem chamava `PUT`/`DELETE`
+  de artesão sem token agora recebe 401.
+- **Persistência:** artesãos agora sobrevivem a um reinício da API, e o artesão
+  do seed (`artesao@manuali.dev`) passa a conseguir fazer login. Consumidores
+  (`UsuarioService`) e pedidos (`PedidoService`) continuam em memória.
+- **Efeito colateral nos testes:** o helper `cpfUnico()` foi corrigido para
+  gerar CPF válido. Com isso, a suíte completa caiu de 17 para **6 falhas**,
+  todas já existentes e sem relação com esta correção: 5 em `adms.test.js`
+  (o cadastro de admin foi desativado e os testes não acompanharam) e 1 em
+  `unit/validator.test.js` (usa o CPF `90000000001`, que é inválido).
+  Dois `it.fails` de TC07 em `adms.test.js` (comprador excluir artesão;
+  artesão editar outro artesão) passaram a ser atendidos e viraram `it`.

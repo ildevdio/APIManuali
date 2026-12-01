@@ -54,7 +54,7 @@ tests/
 | TC06 | Cadastro de produto (categoria/fotos/história) | `api/products.test.js` | ✅ |
 | TC07 | Admin sem autenticação | `api/adms.test.js` | ⚠️ expected-fail (DEF01) |
 | TC08 | Listar produtos | `api/products.test.js` | ✅ |
-| TC09 | Detalhes do produto e perfil do artesão (HU10, HU11) | `api/tc09-tc12-vitrine-checkout.test.js` | ❌ Reprovado (DEF05, DEF06) |
+| TC09 | Detalhes do produto e perfil do artesão (HU10, HU11) | `api/tc09-tc12-vitrine-checkout.test.js` | ✅ Aprovado na reexecução (DEF05 e DEF06 corrigidos) |
 | TC10 | Operações de carrinho | `api/carrinho.test.js` | ✅ (com massa própria) |
 | TC11 | Checkout com estoque insuficiente | `api/pedidos.test.js` | ✅ |
 | TC12 | Checkout com sucesso e consistência do pedido (HU13) | `api/tc09-tc12-vitrine-checkout.test.js` | ✅ Aprovado com ressalvas (DEF07, DEF08) |
@@ -77,8 +77,8 @@ documentados com `it.fails(...)` e comentário com o ID do defeito:
 | DEF02 | TC10/TC11 — carrinho/estoque | coberto com massa própria | — |
 | DEF03 | TC14/TC15 — pedidos/avaliações vazios | coberto com massa própria | — |
 | DEF04 | TC02 — cadastro duplicado | `api/usuarios.test.js` | ✅ corrigido no código atual |
-| DEF05 | TC09 — produto vinculado ao `artesao-padrao` | `api/tc09-tc12-vitrine-checkout.test.js` | expected-fail |
-| DEF06 | TC09 — perfil do artesão expõe CPF/e-mail/CEP | `api/tc09-tc12-vitrine-checkout.test.js` | expected-fail |
+| DEF05 | TC09 — produto vinculado ao `artesao-padrao` | `api/tc09-tc12-vitrine-checkout.test.js`, `api/artesaos.test.js` | ✅ corrigido |
+| DEF06 | TC09 — perfil do artesão expõe CPF/e-mail/CEP | `api/tc09-tc12-vitrine-checkout.test.js`, `api/artesaos.test.js` | ✅ corrigido |
 | DEF07 | TC12 — checkout descarta dados de entrega | `api/tc09-tc12-vitrine-checkout.test.js` | expected-fail |
 | DEF08 | TC12 — checkout sem autenticação | `api/tc09-tc12-vitrine-checkout.test.js` | expected-fail |
 

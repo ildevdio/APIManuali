@@ -1,6 +1,5 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { prisma } from '../db.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
@@ -11,9 +10,9 @@ import carrinhoService from '../services/CarrinhoService.js';
 import pedidoService from '../services/PedidoService.js';
 import { createSerialQueue } from '../utils/serialQueue.js';
 import { enviarLista } from '../utils/paginacao.js';
+import { assinarToken, lerJwt } from '../utils/jwtCompat.js';
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-manuali-compat';
 
 const CATEGORIAS = [
   { identificadorCategoria: 'cat-1', nomeCategoria: 'Cerâmica e Barro', slugCategoria: 'ceramica-barro', descricaoCategoria: 'Peças modeladas à mão e queimadas em forno tradicional por mestres ceramistas.' },
@@ -88,15 +87,8 @@ function produtoToManualiFrontDestaque(p) {
   };
 }
 
-function signToken(payload) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '8h' });
-}
-
-function authFromReq(req) {
-  const h = req.headers.authorization;
-  if (!h || !h.startsWith('Bearer ')) return null;
-  try { return jwt.verify(h.slice(7), JWT_SECRET); } catch { return null; }
-}
+const signToken = assinarToken;
+const authFromReq = lerJwt;
 
 function perfilFromUser(user, papel, extras = {}) {
   return {
@@ -113,12 +105,11 @@ function perfilFromUser(user, papel, extras = {}) {
   };
 }
 
-function resolverArtesaoInfo(artesaoId) {
-  if (!artesaoId) return null;
-  try {
-    const a = artesaoService.buscarPorId(artesaoId);
-    return { id: a.id, username: a.username, nomeAtelie: a.username, documentoCpfCnpj: a.cpf, biografiaAtelie: a.bio };
-  } catch { return null; }
+// Dados públicos do artesão já vêm junto com o produto (ProductService.PRODUCT_SELECT).
+function resolverArtesaoInfo(produto) {
+  const a = produto?.artesao;
+  if (!a) return null;
+  return { id: a.id, username: a.username, nomeAtelie: a.username, biografiaAtelie: a.bio };
 }
 
 // ---- Auth ----
@@ -131,7 +122,7 @@ router.post('/auth/login', asyncHandler(async (req, res) => {
   let user = null;
   let extras = {};
   if (papel === 'ARTESAO') {
-    const found = artesaoService.listar().find(a => a.email.toLowerCase() === email);
+    const found = await artesaoService.buscarPorEmail(email);
     if (found) {
       const authed = await artesaoService.autenticar(found.username, senha);
       if (authed) { user = authed; extras = { identificadorArtesao: authed.id, nomeAtelie: authed.username, documentoCpfCnpj: authed.cpf, biografiaAtelie: authed.bio }; }
@@ -199,7 +190,7 @@ router.get('/auth/me', asyncHandler(async (req, res) => {
   const papel = auth.papel || 'CONSUMIDOR';
   let user = null; let extras = {};
   try {
-    if (papel === 'ARTESAO') { user = artesaoService.buscarPorId(auth.sub); extras = { identificadorArtesao: user.id, nomeAtelie: user.username, documentoCpfCnpj: user.cpf, biografiaAtelie: user.bio }; }
+    if (papel === 'ARTESAO') { user = await artesaoService.buscarPorId(auth.sub); extras = { identificadorArtesao: user.id, nomeAtelie: user.username, documentoCpfCnpj: user.cpf, biografiaAtelie: user.bio }; }
     else if (papel === 'ADMIN') {
       const adm = await prisma.adm.findUnique({ where: { idAdm: auth.sub } });
       user = adm ? { id: adm.idAdm, username: adm.username, email: adm.email } : { id: auth.sub, username: auth.username || 'Admin', email: auth.email };
@@ -237,7 +228,7 @@ router.get('/produtos', asyncHandler(async (req, res) => {
     pagina,
     limite
   });
-  enviarLista(res, resultado, p => produtoToFrontend(p, resolverArtesaoInfo(p.artesaoId)));
+  enviarLista(res, resultado, p => produtoToFrontend(p, resolverArtesaoInfo(p)));
 }));
 
 router.get('/products', asyncHandler(async (req, res) => {
@@ -339,7 +330,7 @@ router.get('/produtos/:id/recomendacoes', asyncHandler(async (req, res) => {
 
 router.get('/produtos/:id', asyncHandler(async (req, res) => {
   const p = await productService.buscarPorId(req.params.id);
-  const artesaoInfo = await resolverArtesaoInfo(p.artesaoId);
+  const artesaoInfo = resolverArtesaoInfo(p);
   const origem = produtoToFrontend(p, artesaoInfo);
   const manuali = produtoToManualiFront(p);
   res.json({ data: manuali, ...origem });
@@ -364,9 +355,12 @@ router.post('/produtos', asyncHandler(async (req, res) => {
     categoria: cat?.nomeCategoria || body.categoria || 'Cerâmica e Barro',
     fotos,
     historia: body.historiaPeca ?? body.historia,
-    artesaoId: auth?.identificadorArtesao || auth?.sub || body.identificadorArtesao || body.artesaoId,
+    // Artesão logado: o produto é sempre dele. Outros papéis informam o id no corpo.
+    artesaoId: auth?.papel === 'ARTESAO'
+      ? (auth.identificadorArtesao || auth.sub)
+      : (body.identificadorArtesao || body.artesaoId),
   });
-  res.status(201).json(produtoToFrontend(created, await resolverArtesaoInfo(created.artesaoId)));
+  res.status(201).json(produtoToFrontend(created, resolverArtesaoInfo(created)));
 }));
 
 router.put('/produtos/:id', asyncHandler(async (req, res) => {
@@ -390,13 +384,13 @@ router.put('/produtos/:id', asyncHandler(async (req, res) => {
     historia: body.historiaPeca ?? body.historia ?? current.historia,
     artesaoId: body.artesaoId || current.artesaoId,
   });
-  res.json(produtoToFrontend(updated, await resolverArtesaoInfo(updated.artesaoId)));
+  res.json(produtoToFrontend(updated, resolverArtesaoInfo(updated)));
 }));
 
 router.patch('/produtos/:id/estoque', asyncHandler(async (req, res) => {
   const current = await productService.buscarPorId(req.params.id);
   const updated = await productService.atualizar(req.params.id, { ...current, estoque: Number(req.body?.estoqueDisponivel ?? current.estoque) });
-  res.json(produtoToFrontend(updated, await resolverArtesaoInfo(updated.artesaoId)));
+  res.json(produtoToFrontend(updated, resolverArtesaoInfo(updated)));
 }));
 
 router.delete('/produtos/:id', asyncHandler(async (req, res) => {
@@ -412,7 +406,7 @@ async function montarCarrinhoFrontend(usuarioId) {
   const itensCarrinho = validos.map((i) => {
     const p = produtos.get(i.idProduto);
     const produto = p
-      ? produtoToFrontend(p, resolverArtesaoInfo(p.artesaoId))
+      ? produtoToFrontend(p, resolverArtesaoInfo(p))
       : { identificadorProduto: i.idProduto, tituloProduto: i.nome || 'Produto', identificadorArtesao: '', nomeArtesao: '', nomeAtelie: '', identificadorCategoria: 'cat-1', nomeCategoria: '', precoEmCentavos: Math.round(Number(i.preco||0)*100), estoqueDisponivel: 0, urlImagem: i.imagem || '', descricaoCompleta: '', estatutoAtivo: true, notaAvaliacaoMedia: 5, totalAvaliacoes: 0 };
     return {
       identificadorItemCarrinho: `${usuarioId}:${i.idProduto}`,

@@ -1,7 +1,7 @@
 import express from 'express';
 import pedidoService from '../services/PedidoService.js';
 import productService from '../services/ProductService.js';
-import artesaoService from '../services/ArtesaoService.js';
+import artesaoService, { paraPerfilPublico } from '../services/ArtesaoService.js';
 import usuarioService from '../services/UsuarioService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -40,10 +40,10 @@ router.get('/metricas/produtos', asyncHandler(async (req, res) => {
 
 // GET: /api/admin/metricas/artesaos
 router.get('/metricas/artesaos', asyncHandler(async (req, res) => {
-  const artesaos = artesaoService.listar();
+  const artesaos = await artesaoService.listar();
   res.json({
     totalArtesãos: artesaos.length,
-    artesaos
+    artesaos: artesaos.map(paraPerfilPublico)
   });
 }));
 
@@ -63,7 +63,7 @@ router.get('/metricas/consumidores', asyncHandler(async (req, res) => {
 router.get('/metricas/geral', asyncHandler(async (req, res) => {
   const pedidos = pedidoService.listar();
   const produtos = await productService.listar();
-  const artesaos = artesaoService.listar();
+  const artesaos = await artesaoService.listar();
   const usuarios = usuarioService.listar();
   const totalVendas = pedidos.reduce((sum, p) => sum + p.total, 0);
 
