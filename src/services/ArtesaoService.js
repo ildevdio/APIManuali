@@ -104,8 +104,10 @@ class ArtesaoService {
       if (alvo.includes('email')) return new ConflictError('O e-mail já está em uso.');
       return new ConflictError('Registro duplicado.');
     }
-    if (error?.code === 'P2003') {
-      return new ConflictError('O artesão possui produtos ou pedidos vinculados e não pode ser excluído.');
+    // FK com RESTRICT: o Prisma devolve P2003 ou, no Postgres, um erro genérico
+    // com o código 23001 (restrict_violation) / 23503 (foreign_key_violation).
+    if (error?.code === 'P2003' || /\b2300[13]\b|violates RESTRICT|foreign key constraint/.test(String(error?.message))) {
+      return new ConflictError('O artesão possui produtos vinculados e não pode ser excluído.');
     }
     return error;
   }
@@ -244,6 +246,9 @@ class ArtesaoService {
     return this.#filaOperacoes.enqueue(async () => {
       if (!(await this.#buscarRegistro(id))) {
         throw new NotFoundError(`Artesão com Id ${id} não foi encontrado.`);
+      }
+      if (await prisma.product.count({ where: { artesaoId: id } })) {
+        throw new ConflictError('O artesão possui produtos vinculados e não pode ser excluído.');
       }
       try {
         // Apagar o User remove o Artesao em cascata.
