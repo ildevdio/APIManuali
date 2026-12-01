@@ -1,5 +1,7 @@
 import request from 'supertest';
+import { randomInt } from 'node:crypto';
 import app from '../../src/app.js';
+import admService from '../../src/services/AdmService.js';
 
 // App real (sem abrir porta) — mesma configuração usada em produção.
 export const api = request(app);
@@ -14,17 +16,25 @@ let sequencia = 0;
 // Gera dados únicos para evitar colisão com o estado em memória dos services.
 export function dadosUnicos(prefixo = 'teste') {
   sequencia += 1;
-  const sufixo = `${Date.now()}_${sequencia}`;
+  // Parte aleatória: os workers do Vitest rodam em paralelo contra o mesmo banco.
+  const sufixo = `${Date.now()}_${sequencia}_${randomInt(36 ** 4).toString(36)}`;
   return {
     username: `${prefixo}_${sufixo}`,
     email: `${prefixo}_${sufixo}@example.com`
   };
 }
 
-// CPF válido para o validador do projeto (11 dígitos, não todos iguais).
+// CPF com dígitos verificadores válidos (o validador confere os DVs).
+// Base aleatória para não colidir entre workers paralelos nem com CPFs já gravados.
+function digitoCpf(base) {
+  const soma = [...base].reduce((acc, d, i) => acc + Number(d) * (base.length + 1 - i), 0);
+  const resto = soma % 11;
+  return resto < 2 ? 0 : 11 - resto;
+}
 export function cpfUnico() {
-  sequencia += 1;
-  return String(90000000000 + sequencia);
+  const base = String(randomInt(100000000, 999999999));
+  const d1 = digitoCpf(base);
+  return `${base}${d1}${digitoCpf(base + d1)}`;
 }
 
 export async function criarUsuario(overrides = {}) {
@@ -48,6 +58,20 @@ export async function criarArtesao(overrides = {}) {
     cpf: cpfUnico(),
     ...overrides
   });
+}
+
+// Token de /api/auth/login para o artesão (dono do perfil).
+export async function tokenArtesao(username, password = 'senha123') {
+  const res = await api.post('/api/auth/login').send({ username, password, tipo: 'artesao' });
+  return res.body.token;
+}
+
+// Cria um administrador e devolve o token dele.
+export async function tokenAdm() {
+  const { username, email } = dadosUnicos('adm');
+  await admService.criar({ username, password: 'senha123', email });
+  const res = await api.post('/api/auth/login').send({ username, password: 'senha123', tipo: 'adm' });
+  return res.body.token;
 }
 
 export async function criarAdm(overrides = {}) {

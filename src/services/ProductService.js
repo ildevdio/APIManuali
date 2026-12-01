@@ -34,6 +34,10 @@ const PRODUCT_SELECT = {
   categoriaId: true,
   categoria: {
     select: { nome: true }
+  },
+  // Só dados públicos do artesão (DEF06): nome do ateliê e bio.
+  artesao: {
+    select: { id: true, bio: true, user: { select: { username: true } } }
   }
 };
 
@@ -48,7 +52,10 @@ function produtoToDto(produto) {
     categoria: produto.categoria?.nome || '',
     fotos: produto.fotos || [],
     historia: produto.historia || '',
-    artesaoId: produto.artesaoId
+    artesaoId: produto.artesaoId,
+    artesao: produto.artesao
+      ? { id: produto.artesao.id, username: produto.artesao.user?.username || '', bio: produto.artesao.bio || '' }
+      : null
   };
 }
 
@@ -57,10 +64,17 @@ async function garantirCategoria(nome) {
   return prisma.categoria.upsert({ where: { nome: n }, update: {}, create: { nome: n } });
 }
 
+// DEF05: se um artesaoId foi informado, ele precisa existir — nunca troca em
+// silêncio pelo "artesao-padrao". O padrão só é usado quando nenhum id vem.
 async function garantirArtesao(artesaoId) {
   if (artesaoId) {
-    const existente = await prisma.artesao.findFirst({ where: { id: artesaoId } });
-    if (existente) return artesaoId;
+    const existente = UUID.test(String(artesaoId))
+      ? await prisma.artesao.findUnique({ where: { id: artesaoId }, select: { id: true } })
+      : null;
+    if (!existente) {
+      throw new NotFoundError(`Artesão com Id ${artesaoId} não foi encontrado.`);
+    }
+    return artesaoId;
   }
   const user = await prisma.user.upsert({
     where: { email: 'artesao-padrao@teste.local' },
@@ -204,9 +218,10 @@ class ProductService {
       throw new NotFoundError(`Produto com Id ${id} não foi encontrado...`);
     }
 
+    // Sem artesaoId no corpo, o produto continua com o artesão atual.
     const [categoria, artesaoId] = await Promise.all([
       garantirCategoria(dto.categoria),
-      garantirArtesao(dto.artesaoId)
+      dto.artesaoId ? garantirArtesao(dto.artesaoId) : existente.artesaoId
     ]);
 
     const fotos = this._normalizarFotos(dto, existente.fotos || []);

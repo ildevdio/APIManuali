@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { api, dadosUnicos, criarProduto } from '../helpers/api.js';
+import { api, dadosUnicos, cpfUnico, criarProduto } from '../helpers/api.js';
 import { prisma } from '../../src/db.js';
 
 // TC09 e TC12 executados pelo mesmo caminho que o front (ManualiFront) usa: /api/v1.
@@ -10,20 +10,6 @@ import { prisma } from '../../src/db.js';
 
 const CAMPOS_PRIVADOS = ['cpf', 'documentoCpfCnpj', 'email', 'enderecoEmail', 'cep', 'password', 'senha', 'telefone'];
 
-// CPF com dígitos verificadores válidos (o /api/v1 valida os DVs; o cpfUnico() do helper não).
-let seqCpf = Date.now() % 100000000;
-function cpfValido() {
-  seqCpf += 1;
-  const base = String(100000000 + (seqCpf % 800000000)).slice(0, 9);
-  const dv = (b) => {
-    const soma = [...b].reduce((acc, d, i) => acc + Number(d) * (b.length + 1 - i), 0);
-    const resto = soma % 11;
-    return resto < 2 ? 0 : 11 - resto;
-  };
-  const d1 = dv(base);
-  return `${base}${d1}${dv(base + d1)}`;
-}
-
 async function registrarArtesao() {
   const { username, email } = dadosUnicos('artesao_tc09');
   const res = await api.post('/api/v1/auth/register/artesao').send({
@@ -31,7 +17,7 @@ async function registrarArtesao() {
     nomeAtelie: `Ateliê ${username}`,
     enderecoEmail: email,
     senhaAcesso: 'senha123',
-    documentoCpfCnpj: cpfValido(),
+    documentoCpfCnpj: cpfUnico(),
     biografiaAtelie: 'Ceramista do Alto do Moura há 20 anos.'
   });
   expect(res.status).toBe(201);
@@ -108,10 +94,9 @@ describe('TC09 — Detalhes do produto e perfil do artesão (HU10, HU11)', () =>
     expect(detalhe.body.nomeCategoria).toBe('Cerâmica e Barro');
   });
 
-  // DEF05: o artesão registrado em /api/v1/auth/register/artesao só existe em memória;
-  // ProductService.garantirArtesao não o encontra no banco e grava o produto no
-  // "artesao-padrao". O vínculo produto → artesão fica errado.
-  it.fails('TC09 passo 3 / DEF05: produto fica vinculado ao artesão que o cadastrou', async () => {
+  // DEF05 (corrigido): o artesão agora é gravado no PostgreSQL e o produto fica
+  // vinculado a quem o cadastrou; antes ia para o "artesao-padrao".
+  it('TC09 passo 3 / DEF05: produto fica vinculado ao artesão que o cadastrou', async () => {
     const persistido = await prisma.product.findUnique({ where: { id: produtoCriado.identificadorProduto } });
     expect(persistido.artesaoId).toBe(artesao.identificadorArtesao);
     expect(detalhe.body.identificadorArtesao).toBe(artesao.identificadorArtesao);
@@ -119,15 +104,18 @@ describe('TC09 — Detalhes do produto e perfil do artesão (HU10, HU11)', () =>
   });
 
   it('TC09 passo 3: o perfil do artesão é acessível pelo identificador vindo do produto', async () => {
-    // Registra o comportamento atual: o id do produto aponta para um artesão que
-    // não tem perfil acessível (consequência do DEF05).
     const perfil = await api.get(`/api/artesaos/${detalhe.body.identificadorArtesao}`);
-    expect([200, 404]).toContain(perfil.status);
+    expect(perfil.status).toBe(200);
+    expect(perfil.body).toMatchObject({
+      id: artesao.identificadorArtesao,
+      username: artesao.nomeAtelie,
+      bio: 'Ceramista do Alto do Moura há 20 anos.'
+    });
   });
 
-  // DEF06: GET /api/artesaos/:id é o único perfil de artesão exposto e devolve
-  // CPF, e-mail, CEP e telefone para qualquer visitante (sem autenticação).
-  it.fails('TC09 passo 3 / DEF06: perfil público do artesão não expõe dados privados', async () => {
+  // DEF06 (corrigido): GET /api/artesaos/:id devolve só o perfil público; antes
+  // expunha CPF, e-mail, CEP e telefone para qualquer visitante.
+  it('TC09 passo 3 / DEF06: perfil público do artesão não expõe dados privados', async () => {
     const perfil = await api.get(`/api/artesaos/${artesao.identificadorArtesao}`);
     expect(perfil.status).toBe(200);
     for (const campo of CAMPOS_PRIVADOS) {

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { api, ID_INEXISTENTE, dadosUnicos, cpfUnico, criarArtesao, CEP_VALIDO } from '../helpers/api.js';
+import { api, ID_INEXISTENTE, dadosUnicos, cpfUnico, criarArtesao, criarProduto, tokenArtesao, tokenAdm, CEP_VALIDO } from '../helpers/api.js';
+import { prisma } from '../../src/db.js';
+
+const CAMPOS_PRIVADOS = ['cpf', 'email', 'cep', 'telefone', 'password'];
 
 function formatarCpf(cpf) {
   return cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
@@ -81,9 +84,10 @@ describe('Artesãos — TC05 e TC09', () => {
   it('TC05: PUT atualiza o perfil e a alteração fica visível em GET /:id', async () => {
     const criado = await criarArtesao();
     const id = criado.body.id;
+    const token = await tokenArtesao(criado.body.username);
     const { username, email } = dadosUnicos('artesaoeditado');
 
-    const res = await api.put(`/api/artesaos/${id}`).send({
+    const res = await api.put(`/api/artesaos/${id}`).set('Authorization', `Bearer ${token}`).send({
       username,
       email,
       cep: '54321-000',
@@ -106,14 +110,16 @@ describe('Artesãos — TC05 e TC09', () => {
 
     const consulta = await api.get(`/api/artesaos/${id}`);
     expect(consulta.status).toBe(200);
-    expect(consulta.body).toMatchObject({ username, email, bio: 'Nova bio' });
+    expect(consulta.body).toMatchObject({ username, bio: 'Nova bio', experiencia: '15 anos' });
+    expect(consulta.body).not.toHaveProperty('email');
   });
 
   it('TC05: PUT com nova senha troca a credencial de login', async () => {
     const { username, email } = dadosUnicos('artesaosenha');
     const criado = await criarArtesao({ username, email });
+    const token = await tokenArtesao(username);
 
-    const res = await api.put(`/api/artesaos/${criado.body.id}`).send({
+    const res = await api.put(`/api/artesaos/${criado.body.id}`).set('Authorization', `Bearer ${token}`).send({
       username,
       email,
       cep: CEP_VALIDO,
@@ -132,6 +138,7 @@ describe('Artesãos — TC05 e TC09', () => {
 
   it('TC05: PUT com dados inválidos retorna 400 e id inexistente retorna 404', async () => {
     const criado = await criarArtesao();
+    const auth = { Authorization: `Bearer ${await tokenArtesao(criado.body.username)}` };
     const base = {
       username: criado.body.username,
       email: criado.body.email,
@@ -139,40 +146,44 @@ describe('Artesãos — TC05 e TC09', () => {
       cpf: criado.body.cpf
     };
 
-    const semEmail = await api.put(`/api/artesaos/${criado.body.id}`).send({ ...base, email: undefined });
+    const semEmail = await api.put(`/api/artesaos/${criado.body.id}`).set(auth).send({ ...base, email: undefined });
     expect(semEmail.status).toBe(400);
 
-    const cpfInvalido = await api.put(`/api/artesaos/${criado.body.id}`).send({ ...base, cpf: '111.111.111-11' });
+    const cpfInvalido = await api.put(`/api/artesaos/${criado.body.id}`).set(auth).send({ ...base, cpf: '111.111.111-11' });
     expect(cpfInvalido.status).toBe(400);
 
-    const idInvalido = await api.put('/api/artesaos/abc').send(base);
+    const idInvalido = await api.put('/api/artesaos/abc').set(auth).send(base);
     expect(idInvalido.status).toBe(400);
 
-    const inexistente = await api.put(`/api/artesaos/${ID_INEXISTENTE}`).send(base);
+    const adm = { Authorization: `Bearer ${await tokenAdm()}` };
+    const inexistente = await api.put(`/api/artesaos/${ID_INEXISTENTE}`).set(adm).send(base);
     expect(inexistente.status).toBe(404);
   });
 
   it('TC05: PUT com username ou CPF de outro artesão retorna 409', async () => {
     const a = await criarArtesao();
     const b = await criarArtesao();
+    const auth = { Authorization: `Bearer ${await tokenArtesao(b.body.username)}` };
     const base = { username: b.body.username, email: b.body.email, cep: CEP_VALIDO, cpf: b.body.cpf };
 
-    const usernameEmUso = await api.put(`/api/artesaos/${b.body.id}`).send({ ...base, username: a.body.username });
+    const usernameEmUso = await api.put(`/api/artesaos/${b.body.id}`).set(auth).send({ ...base, username: a.body.username });
     expect(usernameEmUso.status).toBe(409);
 
-    const cpfEmUso = await api.put(`/api/artesaos/${b.body.id}`).send({ ...base, cpf: a.body.cpf });
+    const cpfEmUso = await api.put(`/api/artesaos/${b.body.id}`).set(auth).send({ ...base, cpf: a.body.cpf });
     expect(cpfEmUso.status).toBe(409);
   });
 
   it('TC05: DELETE remove o artesão; repetir ou usar id inexistente retorna 404', async () => {
     const criado = await criarArtesao();
+    const dono = { Authorization: `Bearer ${await tokenArtesao(criado.body.username)}` };
+    const adm = { Authorization: `Bearer ${await tokenAdm()}` };
 
-    const removido = await api.delete(`/api/artesaos/${criado.body.id}`);
+    const removido = await api.delete(`/api/artesaos/${criado.body.id}`).set(dono);
     expect(removido.status).toBe(204);
 
     expect((await api.get(`/api/artesaos/${criado.body.id}`)).status).toBe(404);
-    expect((await api.delete(`/api/artesaos/${criado.body.id}`)).status).toBe(404);
-    expect((await api.delete(`/api/artesaos/${ID_INEXISTENTE}`)).status).toBe(404);
+    expect((await api.delete(`/api/artesaos/${criado.body.id}`).set(adm)).status).toBe(404);
+    expect((await api.delete(`/api/artesaos/${ID_INEXISTENTE}`).set(adm)).status).toBe(404);
   });
 
   it('TC09: GET /:id devolve o perfil público do artesão sem a senha', async () => {
@@ -185,13 +196,58 @@ describe('Artesãos — TC05 e TC09', () => {
     expect(res.body).toMatchObject({
       id: criado.body.id,
       username,
-      email,
-      cpf: criado.body.cpf,
       bio: 'Bordadeira',
-      experiencia: '5 anos',
-      telefone: '81977777777'
+      experiencia: '5 anos'
     });
-    expect(res.body).not.toHaveProperty('password');
+    // DEF06: perfil público não expõe dados privados.
+    for (const campo of CAMPOS_PRIVADOS) {
+      expect(res.body).not.toHaveProperty(campo);
+    }
+  });
+
+  it('DEF06: listagem e busca por username também devolvem só o perfil público', async () => {
+    const criado = await criarArtesao();
+
+    const lista = await api.get('/api/artesaos');
+    const busca = await api.get(`/api/artesaos/search?username=${criado.body.username}`);
+    const daLista = lista.body.find((a) => a.id === criado.body.id);
+
+    for (const perfil of [daLista, busca.body]) {
+      for (const campo of CAMPOS_PRIVADOS) {
+        expect(perfil).not.toHaveProperty(campo);
+      }
+    }
+  });
+
+  it('DEF06: PUT e DELETE sem token retornam 401; com token de outro artesão, 403', async () => {
+    const vitima = await criarArtesao();
+    const outro = await criarArtesao();
+    const tokenOutro = await tokenArtesao(outro.body.username);
+    const corpo = { username: vitima.body.username, email: vitima.body.email, cep: CEP_VALIDO, cpf: vitima.body.cpf };
+
+    expect((await api.put(`/api/artesaos/${vitima.body.id}`).send(corpo)).status).toBe(401);
+    expect((await api.delete(`/api/artesaos/${vitima.body.id}`)).status).toBe(401);
+    expect((await api.put(`/api/artesaos/${vitima.body.id}`).set('Authorization', `Bearer ${tokenOutro}`).send(corpo)).status).toBe(403);
+    expect((await api.delete(`/api/artesaos/${vitima.body.id}`).set('Authorization', `Bearer ${tokenOutro}`)).status).toBe(403);
+    expect((await api.get(`/api/artesaos/${vitima.body.id}`)).status).toBe(200);
+  });
+
+  it('DEF05: artesão é gravado no banco e produto com artesaoId fica vinculado a ele', async () => {
+    const artesao = await criarArtesao();
+
+    const registro = await prisma.artesao.findUnique({ where: { id: artesao.body.id } });
+    expect(registro).not.toBeNull();
+
+    const produto = await criarProduto({ artesaoId: artesao.body.id });
+    expect(produto.status).toBe(201);
+    expect(produto.body.artesaoId).toBe(artesao.body.id);
+    expect(produto.body.artesao).toEqual({ id: artesao.body.id, username: artesao.body.username, bio: '' });
+  });
+
+  it('DEF05: produto com artesaoId inexistente é recusado (sem trocar pelo artesão padrão)', async () => {
+    const res = await criarProduto({ artesaoId: ID_INEXISTENTE });
+    expect(res.status).toBe(404);
+    expect(res.body.erro).toMatch(/Artesão .* não foi encontrado/);
   });
 
   it('TC09: GET /:id com id fora do formato UUID retorna 400', async () => {

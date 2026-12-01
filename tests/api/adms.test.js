@@ -152,7 +152,8 @@ describe('TC07: controle de acesso entre perfis', () => {
     expect([401, 403]).toContain(res.status);
   });
 
-  it.fails('TC07/DEF01: comprador não deve excluir um artesão', async () => {
+  // Corrigido junto com o DEF06 (PUT/DELETE de artesão exigem dono ou adm).
+  it('TC07/DEF01: comprador não deve excluir um artesão', async () => {
     const { token } = await tokenDe('comprador');
     const alvo = await criarArtesao();
 
@@ -173,7 +174,8 @@ describe('TC07: controle de acesso entre perfis', () => {
     expect([401, 403]).toContain(res.status);
   });
 
-  it.fails('TC07/DEF01: artesão não deve editar o perfil de outro artesão', async () => {
+  // Corrigido junto com o DEF06 (PUT/DELETE de artesão exigem dono ou adm).
+  it('TC07/DEF01: artesão não deve editar o perfil de outro artesão', async () => {
     const atacante = await tokenDe('artesao');
     const vitima = await criarArtesao();
 
