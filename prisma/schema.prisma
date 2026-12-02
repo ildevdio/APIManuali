@@ -13,7 +13,7 @@ datasource db {
 
 // ---------- Enums ----------
 
-enum StatusCuradoria { // só banco
+enum StatusCuradoria {
   pendente
   aprovado
   reprovado
@@ -75,7 +75,6 @@ model Artesao {
   experiencia String? @db.Text
   telefone    String? @db.VarChar(20)
 
-  // só banco (backend ainda não usa; todos opcionais ou com default)
   tecnica         String?         @db.VarChar(100)
   municipio       String?         @db.VarChar(100)
   statusCuradoria StatusCuradoria @default(pendente) @map("status_curadoria")

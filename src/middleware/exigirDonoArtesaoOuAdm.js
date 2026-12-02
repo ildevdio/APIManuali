@@ -6,7 +6,7 @@ const PAPEIS_JWT = { ARTESAO: 'artesao', ADMIN: 'adm', CONSUMIDOR: 'comprador' }
 
 // Aceita os dois tokens da API: o de /api/auth/login (token_<papel>_...) e o
 // JWT de /api/v1/auth/*. Devolve { id, papel } com papel normalizado ou null.
-function lerSessao(req) {
+export function lerSessao(req) {
   const token = lerTokenBearer(req);
   if (!token) return null;
   try {

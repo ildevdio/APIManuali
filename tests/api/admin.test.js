@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { api, criarProduto, criarArtesao, criarUsuario, CEP_VALIDO } from '../helpers/api.js';
+import { api, criarProduto, criarArtesao, criarUsuario, tokenAdm, tokenArtesao, CEP_VALIDO } from '../helpers/api.js';
 
 describe('Painel administrativo e indicadores — TC16', () => {
   beforeAll(async () => {
@@ -50,6 +50,32 @@ describe('Painel administrativo e indicadores — TC16', () => {
     expect(res.status).toBe(200);
     expect(res.body['totalArtesãos']).toBeGreaterThanOrEqual(1);
     expect(res.body.artesaos).toHaveLength(res.body['totalArtesãos']);
+  });
+
+  it('PATCH /artesaos/:id/curadoria/aprovar exige admin e persiste a aprovação', async () => {
+    const artesao = await criarArtesao();
+    const caminho = `/api/admin/artesaos/${artesao.body.id}/curadoria/aprovar`;
+
+    const semToken = await api.patch(caminho);
+    expect(semToken.status).toBe(401);
+
+    const tokenDoArtesao = await tokenArtesao(artesao.body.username);
+    const comoArtesao = await api.patch(caminho)
+      .set('Authorization', `Bearer ${tokenDoArtesao}`);
+    expect(comoArtesao.status).toBe(403);
+
+    const tokenAdministrador = await tokenAdm();
+    const aprovado = await api.patch(caminho)
+      .set('Authorization', `Bearer ${tokenAdministrador}`);
+
+    expect(aprovado.status).toBe(200);
+    expect(aprovado.body.statusCuradoria).toBe('aprovado');
+    expect((await api.get(`/api/artesaos/${artesao.body.id}`)).body.statusCuradoria).toBe('aprovado');
+
+    const repetido = await api.patch(caminho)
+      .set('Authorization', `Bearer ${tokenAdministrador}`);
+    expect(repetido.status).toBe(200);
+    expect(repetido.body.statusCuradoria).toBe('aprovado');
   });
 
   it('GET /metricas/consumidores retorna usuários e compradores', async () => {

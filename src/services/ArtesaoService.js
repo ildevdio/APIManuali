@@ -242,6 +242,33 @@ class ArtesaoService {
     });
   }
 
+  async aprovarCuradoria(id) {
+    const existente = await this.#buscarRegistro(id);
+    if (!existente) {
+      throw new NotFoundError(`Artesão com Id ${id} não foi encontrado.`);
+    }
+    if (existente.statusCuradoria === 'aprovado') {
+      return paraDto(existente);
+    }
+    if (existente.statusCuradoria !== 'pendente') {
+      throw new BadRequestError('Apenas artesãos pendentes podem ser aprovados.');
+    }
+
+    try {
+      const artesao = await prisma.artesao.update({
+        where: { id },
+        data: { statusCuradoria: 'aprovado' },
+        select: ARTESAO_SELECT
+      });
+      return paraDto(artesao);
+    } catch (error) {
+      if (error?.code === 'P2025') {
+        throw new NotFoundError(`Artesão com Id ${id} não foi encontrado.`);
+      }
+      throw this.#traduzirErroPrisma(error);
+    }
+  }
+
   deletar(id) {
     return this.#filaOperacoes.enqueue(async () => {
       if (!(await this.#buscarRegistro(id))) {

@@ -4,6 +4,16 @@ import productService from '../services/ProductService.js';
 import artesaoService, { paraPerfilPublico } from '../services/ArtesaoService.js';
 import usuarioService from '../services/UsuarioService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { validate } from '../middleware/validate.js';
+import exigirAdm from '../middleware/exigirAdm.js';
+
+const schemas = {
+  aprovarCuradoria: {
+    params: {
+      id: { type: 'uuid', required: true }
+    }
+  }
+};
 
 const router = express.Router();
 
@@ -78,5 +88,15 @@ router.get('/metricas/geral', asyncHandler(async (req, res) => {
     pedidosPendentes: pedidos.filter(p => !p.concluido).length
   });
 }));
+
+router.patch(
+  '/artesaos/:id/curadoria/aprovar',
+  validate(schemas.aprovarCuradoria),
+  exigirAdm,
+  asyncHandler(async (req, res) => {
+    const artesao = await artesaoService.aprovarCuradoria(req.params.id);
+    res.json(paraPerfilPublico(artesao));
+  })
+);
 
 export default router;
