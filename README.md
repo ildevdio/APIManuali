@@ -6,10 +6,12 @@ API REST em Node.js para gerenciamento de usuários, artesãos, produtos, pedido
 
 | Item | URL |
 |---|---|
-| API | `https://<sua-api>.onrender.com` |
-| Swagger | `https://<sua-api>.onrender.com/api-docs` |
-| Health check | `https://<sua-api>.onrender.com/health` |
-| Frontend (ManualiFront) | `https://<seu-projeto>.vercel.app` |
+| API | https://manuali-api.onrender.com |
+| Swagger | https://manuali-api.onrender.com/api-docs |
+| Health check | https://manuali-api.onrender.com/health |
+| Frontend (ManualiFront) | https://manuali-front.vercel.app |
+
+> O Render publica a partir do fork `GazeT3/APIManuali` (branch `master`). Depois de cada merge na `master` deste repositório, abra o fork e clique em **Sync fork → Update branch** para disparar o novo deploy.
 
 A API roda no [Render](https://render.com) com um PostgreSQL gerenciado pelo próprio Render. Tudo está descrito em [`render.yaml`](./render.yaml) (Blueprint):
 
