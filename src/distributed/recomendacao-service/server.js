@@ -1,3 +1,4 @@
+import 'dotenv/config'; // carrega o .env (não sobrescreve variáveis já definidas, ex.: no Render)
 // Serviço de Recomendações (processo separado, porta 3002 por padrão).
 // Recebe da API principal, via HTTP/REST + JSON, a lista de produtos e
 // devolve o relatório de recomendações em lote (sequencial ou paralelo).

@@ -59,7 +59,7 @@ router.get('/metricas/artesaos', asyncHandler(async (req, res) => {
 
 // GET: /api/admin/metricas/consumidores
 router.get('/metricas/consumidores', asyncHandler(async (req, res) => {
-  const usuarios = usuarioService.listar();
+  const usuarios = await usuarioService.listar();
   const totalUsuarios = usuarios.length;
   const pedidos = pedidoService.listar();
   const compradores = [...new Set(pedidos.map(p => p.usuarioId).filter(Boolean))];
@@ -74,7 +74,7 @@ router.get('/metricas/geral', asyncHandler(async (req, res) => {
   const pedidos = pedidoService.listar();
   const produtos = await productService.listar();
   const artesaos = await artesaoService.listar();
-  const usuarios = usuarioService.listar();
+  const usuarios = await usuarioService.listar();
   const totalVendas = pedidos.reduce((sum, p) => sum + p.total, 0);
 
   res.json({

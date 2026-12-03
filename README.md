@@ -2,6 +2,25 @@
 
 API REST em Node.js para gerenciamento de usuários, artesãos, produtos, pedidos e administradores.
 
+## Deploy
+
+| Item | URL |
+|---|---|
+| API | `https://<sua-api>.onrender.com` |
+| Swagger | `https://<sua-api>.onrender.com/api-docs` |
+| Health check | `https://<sua-api>.onrender.com/health` |
+| Frontend (ManualiFront) | `https://<seu-projeto>.vercel.app` |
+
+A API roda no [Render](https://render.com) com um PostgreSQL gerenciado pelo próprio Render. Tudo está descrito em [`render.yaml`](./render.yaml) (Blueprint):
+
+1. No Render, **New > Blueprint** e selecione este repositório. O Render cria o serviço web `manuali-api` e o banco `manuali-db`.
+2. `DATABASE_URL` vem do banco automaticamente e `JWT_SECRET` é gerado pelo Render; não é preciso digitar credenciais.
+3. Build: `npm ci` (o `postinstall` roda `prisma generate`).
+4. Start: `npm run start:prod`, que aplica as migrations (`prisma migrate deploy`), roda o seed (idempotente: só cria o que falta) e sobe a API.
+5. Depois que a API estiver no ar, use a URL dela + `/api/v1` como `NEXT_PUBLIC_API_URL` no deploy do frontend na Vercel.
+
+Limitações do plano gratuito: o serviço "dorme" após ~15 min sem acesso (a primeira requisição depois disso leva ~1 min), e o PostgreSQL free do Render expira 30 dias após a criação. Para apresentar, abra o `/health` alguns minutos antes. Os endpoints de IA com LLM e o serviço distribuído de recomendações (porta 3002) não são publicados: a IA usa o fallback local.
+
 ## Tecnologias
 
 - [Node.js](https://nodejs.org/) (ES Modules)
@@ -80,40 +99,42 @@ tests/                    # Testes automatizados (Vitest + Supertest)
 ## Como rodar
 
 ### Pré-requisitos
-Node.js 18+ (recomendado)
 
-### Instalação
+- Node.js 20.9+ e npm
+- PostgreSQL rodando localmente (usuário `postgres`)
 
-```bash
+### Passo a passo (máquina recém-clonada)
+
+```powershell
 npm install
+Copy-Item .env.example .env
 ```
+
+Edite o `.env` e troque `SUA_SENHA` em `DATABASE_URL` pela senha do usuário `postgres`. O banco `manuali` não precisa existir: o Prisma o cria.
+
+```powershell
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+O `.env` é carregado automaticamente (`dotenv`). A API fica em `http://localhost:3001`, com Swagger em `http://localhost:3001/api-docs` e health check em `http://localhost:3001/health`. Para subir o frontend, veja o README do `ManualiFront`.
+
+Contas criadas pelo seed (senha `123456`): `adm@manuali.dev`, `artesao@manuali.dev` e `consumidor@manuali.dev`.
 
 ### Scripts
 
 | Script | Comando | Descrição |
 |--------|---------|-----------|
-| `start` | `node src/index.js` | Inicia em produção |
-| `dev` | `node --watch src/index.js` | Inicia em modo desenvolvimento com recarga automática |
+| `dev` | `node --watch src/index.js` | Desenvolvimento, com recarga automática |
+| `start` | `node src/index.js` | Inicia sem recarga |
+| `start:prod` | `prisma migrate deploy && node prisma/seed.js && node src/index.js` | Usado no Render: migrations + seed + API |
+| `db:migrate` | `prisma migrate deploy` | Cria o banco (se preciso) e aplica as migrations |
+| `db:seed` | `node prisma/seed.js` | Dados de demonstração (idempotente) |
 | `test` | `vitest run` | Executa a suíte uma vez |
 | `test:watch` | `vitest` | Executa em modo watch |
 | `test:coverage` | `vitest run --coverage` | Executa com cobertura |
 | `test:ci` | `vitest run --coverage` | Cobertura + JUnit (usado no CI) |
-
-### Executar
-
-```bash
-# Produção
-npm start
-
-# Desenvolvimento
-npm run dev
-```
-
-O servidor ficará disponível em: `http://localhost:3000`
-
-Documentação interativa (Swagger): `http://localhost:3000/api-docs`
-
-Health check: `http://localhost:3000/health`
 
 ## Testes
 
@@ -135,12 +156,13 @@ O mapeamento caso a caso (TC → teste), o tratamento de defeitos conhecidos
 
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
-| `PORT` | `3000` | Porta do servidor |
+| `DATABASE_URL` | — | Conexão PostgreSQL (obrigatória) |
+| `PORT` | `3001` | Porta do servidor |
+| `JWT_SECRET` | valor de desenvolvimento | Segredo dos tokens JWT do frontend |
+| `DB_POOL_SIZE` | `10` | Conexões do Prisma |
+| `CACHE_TTL_MS` | `15000` | TTL do cache de produtos (`0` desliga) |
 
-Exemplo:
-```bash
-PORT=4000 npm start
-```
+A lista completa, com as variáveis de IA e do serviço de recomendações, está em [`.env.example`](./.env.example).
 
 ## Módulo de IA - Entrega AV2
 

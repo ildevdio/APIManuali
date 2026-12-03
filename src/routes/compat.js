@@ -133,11 +133,7 @@ router.post('/auth/login', asyncHandler(async (req, res) => {
       user = { id: adm.idAdm, username: adm.username, email: adm.email };
     }
   } else {
-    const found = usuarioService.listar().find(u => u.email.toLowerCase() === email);
-    if (found) {
-      const authed = await usuarioService.autenticar(found.username, senha);
-      if (authed) user = authed;
-    }
+    user = await usuarioService.autenticarPorEmail(email, senha);
   }
 
   if (!user) return res.status(401).json({ erro: 'Credenciais inválidas.' });
@@ -195,7 +191,7 @@ router.get('/auth/me', asyncHandler(async (req, res) => {
       const adm = await prisma.adm.findUnique({ where: { idAdm: auth.sub } });
       user = adm ? { id: adm.idAdm, username: adm.username, email: adm.email } : { id: auth.sub, username: auth.username || 'Admin', email: auth.email };
     }
-    else { user = usuarioService.buscarPorId(auth.sub); }
+    else { user = await usuarioService.buscarPorId(auth.sub); }
   } catch { user = { id: auth.sub, username: auth.username || 'Usuário', email: auth.email }; }
   return res.json(perfilFromUser(user, papel, extras));
 }));

@@ -1,0 +1,31 @@
+# Blueprint do Render: API (Node) + PostgreSQL gerenciado.
+# Render > New > Blueprint > selecione este repositório.
+# Branch usada no deploy: master (ajuste "branch" se for outra).
+services:
+  - type: web
+    name: manuali-api
+    runtime: node
+    plan: free
+    branch: master
+    buildCommand: npm ci
+    # O plano free não tem preDeployCommand: as migrations e o seed (idempotente) rodam no start.
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: manuali-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: CACHE_TTL_MS
+        value: "15000"
+
+databases:
+  - name: manuali-db
+    plan: free
+    databaseName: manuali
