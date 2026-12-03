@@ -1,3 +1,4 @@
+import 'dotenv/config'; // carrega o .env (não sobrescreve variáveis já definidas, ex.: no Render)
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 

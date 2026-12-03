@@ -43,21 +43,21 @@ const schemas = {
 
 // GET: /api/usuarios
 router.get('/', asyncHandler(async (req, res) => {
-  const usuarios = usuarioService.listar();
+  const usuarios = await usuarioService.listar();
   res.json(usuarios);
 }));
 
 // GET: /api/usuarios/search?username=ana
 router.get('/search', validate(schemas.buscarPorUsername), asyncHandler(async (req, res) => {
   const { username } = req.query;
-  const usuario = usuarioService.buscarPorUsername(username);
+  const usuario = await usuarioService.buscarPorUsername(username);
   res.json(usuario);
 }));
 
 // GET: /api/usuarios/5
 router.get('/:id', validate(schemas.buscarPorId), asyncHandler(async (req, res) => {
   const id = req.params.id;
-  const usuario = usuarioService.buscarPorId(id);
+  const usuario = await usuarioService.buscarPorId(id);
   res.json(usuario);
 }));
 
